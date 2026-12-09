@@ -1,7 +1,7 @@
 /* Mehmon rejimi: ro'yxatdan o'tmasdan 20 ta rasmiy savol. Keyin ro'yxatdan o'tish taklif qilinadi.
    Holat faqat qurilmada (localStorage: chorraha_guest). Marshrut: #/guest */
 (function () {
-  const V = (window.V = window.V || {}), { esc } = UI, LIM = 20, KEY = 'chorraha_guest', L = ['A', 'B', 'C', 'D', 'E'];
+  const V = (window.V = window.V || {}), { esc } = UI, LIM = 20, KEY = 'chorraha_guest', L = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'];
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
   const save = (g) => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { } };
   const track = (n) => { try { if (V.track) V.track(n); } catch (e) { } };
