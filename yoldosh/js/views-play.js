@@ -123,7 +123,7 @@
           <button class="tile ${wrong ? '' : 'dim'}" data-act="play-q" data-src="mistakes"><span class="t-ic">${ico('redo')}</span><b>Xatolarim</b><small>${wrong ? wrong + ' ta savol takrorlash kerak' : 'Hozircha xato yo\'q'}</small></button>
           <button class="tile t-n50" data-act="start" data-key="n50"><span class="t-ic">${ico('list')}</span><b>50 talik test</b><small>Hamma mavzudan 50 ta savol</small></button>
           <button class="tile t-n100" data-act="start" data-key="n100"><span class="t-ic">${ico('list')}</span><b>100 talik test</b><small>Hamma mavzudan 100 ta savol</small></button>
-          <button class="tile t-live" data-act="start" data-key="live3"><span class="t-ic">❤️</span><b>3 ta xatogacha</b><small>3 marta xato qilguningizcha davom etadi</small></button>
+          <button class="tile t-live" data-act="start" data-key="live3"><span class="t-ic">❤️</span><span><b>3 ta xatogacha</b><small>3 marta xato qilguningizcha davom etadi</small></span></button>
         <a class="tile pro-t" href="#/app/pro"><span class="t-ic">${ico('flame')}</span><span><b>Test Pro</b><small>Eng qiyin savollar. Bitta xato — yutqazish. Galichka va Master olish</small></span></a>
         </div>
         <div class="more-l"><button data-act="tv" data-v="custom">${ico('target')}<span>Savollar sonini va vaqtni o'zim tanlayman</span></button><button data-act="tv" data-v="packs">${ico('list')}<span>Tayyor to'plamlar (10, 20, 50, 100 talik)</span></button></div>`;

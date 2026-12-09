@@ -177,3 +177,14 @@ html.imgfs-open,html.imgfs-open body{overflow:hidden}
 .tiles .tile.tile.t-live:not(.pro-t){--tg:linear-gradient(160deg,#D0507A 0%,#8A2346 100%);--ti:#8A2346;--ts:rgba(138,35,70,.8);grid-column:1/-1;min-height:0}
 .tile.t-live .t-ic{font-size:22px}
 .q-lives{font-size:15px;letter-spacing:1px;white-space:nowrap}
+/* Test yechish kartalari — biroz ixchamroq */
+.tiles{gap:12px}
+.tiles .tile{min-height:124px;padding:16px 18px;border-radius:20px;gap:4px}
+.tiles .tile .t-ic{width:44px;height:44px;border-radius:14px;margin-bottom:6px}
+.tiles .tile .t-ic .ico{width:24px;height:24px}
+.tiles .tile b{font-size:18px}
+.tiles .tile small{font-size:14px}
+.tiles .tile.pro-t,.tiles .tile.t-live{min-height:0}
+@media(max-width:560px){.tiles{gap:10px}.tiles .tile{min-height:112px;padding:14px}.tiles .tile b{font-size:16.5px}.tiles .tile small{font-size:13px}.tiles .tile .t-ic{width:40px;height:40px}}
+.tiles .tile.t-live{flex-direction:row;align-items:center;gap:14px}.tiles .tile.t-live .t-ic{margin-bottom:0;flex:none}
+.tiles .tile.t-live b,.tiles .tile.t-live small{display:block}
