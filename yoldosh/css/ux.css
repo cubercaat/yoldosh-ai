@@ -151,3 +151,23 @@ body:has(.duel-play) #i18n-sw,body:has(.duel-play) .bell-fab{display:none!import
   .q-foot{bottom:calc(68px + env(safe-area-inset-bottom,0px));padding:10px 0 4px}
   .q-foot .btn{min-height:48px;font-size:15px}
 }
+
+/* ===== Savol rasmi: butun ekranga ochish ===== */
+.q-media img{cursor:zoom-in}
+.imgfs{position:fixed;inset:0;z-index:10000;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .18s ease;touch-action:none;cursor:zoom-out;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.imgfs.on{opacity:1}
+.imgfs img{max-width:100vw;max-height:100vh;width:100%;height:100%;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;will-change:transform}
+.imgfs-x{position:absolute;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px));width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:20px;cursor:pointer}
+html.imgfs-open,html.imgfs-open body{overflow:hidden}
+/* ===== Savol matni o'lchami (A− / A+) ===== */
+.q-card{zoom:var(--qz,1)}
+.q-fs{display:inline-flex;gap:2px;margin-left:auto}
+.q-fs .btn{min-width:40px;font-weight:800}
+@media (prefers-reduced-motion:reduce){.imgfs{transition:none}}
+/* bepul rejim va simulyator o'chiq sahifalari */
+.free-card{display:grid;gap:16px}
+.free-badge{justify-self:start;font-weight:900;letter-spacing:.06em;padding:6px 14px;border-radius:999px;background:var(--acc);color:var(--acc-ink,#fff)}
+.free-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:16px}
+.sim-off{text-align:center;max-width:560px;margin:24px auto;display:grid;gap:12px;justify-items:center;padding:32px 22px}
+.sim-off-i{font-size:44px}
+.sim-off h1{font-size:24px;margin:0}
