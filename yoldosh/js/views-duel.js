@@ -6,7 +6,7 @@
   const V = (window.V = window.V || {}), CFG = window.YOLDOSH;
   const api = () => (CFG.apiBase || '').replace(/\/$/, '');
   const live = () => !!(window.Cloud && Cloud.live() && Cloud.token());
-  const L = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const L = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'];
   const shell = (a, h) => V.shellStudent(a, h);
   const art = window.DuelArt, LG = ['Bronza', 'Kumush', 'Oltin', 'Olmos'].map((n, i) => [art ? art.league(i, 17) : '', n]);
   async function call(method, path, body) {

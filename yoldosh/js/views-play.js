@@ -40,6 +40,14 @@
 
   /* kalit turlari: custom | p:<src>:<size>:<idx> | b:<seed>:<count>:<src>:<mins>:<bankN> */
   V.buildHook = (key) => {
+    if (key === 'live3') {                                   // 3 ta xatogacha: savollar 3-xatogacha davom etadi
+      const list = pickList('mix', 200, (Date.now() & 0xffffff) + 11);
+      const z = mk(key, `3 ta xatogacha`, list, { mode: 'practice', secs: 0 }); z.lives = 3; z.wrong = 0; return z;
+    }
+    if (key === 'n50' || key === 'n100') {
+      const n = key === 'n50' ? 50 : 100, list = pickList('mix', n, (Date.now() & 0xffffff) + n);
+      return mk(key, `${n} talik test`, list, { mode: 'practice', secs: 0 });
+    }
     if (key === 'custom') {
       const list = pickList(T.src, T.count, (Date.now() & 0xffffff) + 3);
       return mk(key, `${topicName(T.src)} · ${list.length} savol`, list, { mode: T.mode, secs: T.timed ? list.length * SEC_PER_Q : 0 });
@@ -109,10 +117,13 @@
     if (view === 'home') {
       body = `<div class="page-h"><div><h1>Test yechish</h1><p>Nimadan boshlaymiz? Birini bosing.</p></div></div>
         <div class="tiles">
-          <button class="tile t-acc" data-act="quick"><span class="t-ic">${ico('bolt')}</span><b>Tez test</b><small>10 ta savol, hamma mavzudan</small></button>
+          <button class="tile t-acc" data-act="quick"><span class="t-ic">${ico('bolt')}</span><b>Tez test</b><small>20 ta savol, hamma mavzudan</small></button>
           <button class="tile" data-act="tv" data-v="topics"><span class="t-ic">${ico('book')}</span><b>Mavzu tanlash</b><small>Bitta mavzuni o'rganish</small></button>
           <a class="tile" href="#/app/exam"><span class="t-ic">${ico('flag')}</span><b>Imtihon</b><small>${CFG.examQuestions} ta savol, ${CFG.examMinutes} daqiqa</small></a>
           <button class="tile ${wrong ? '' : 'dim'}" data-act="play-q" data-src="mistakes"><span class="t-ic">${ico('redo')}</span><b>Xatolarim</b><small>${wrong ? wrong + ' ta savol takrorlash kerak' : 'Hozircha xato yo\'q'}</small></button>
+          <button class="tile t-n50" data-act="start" data-key="n50"><span class="t-ic">${ico('list')}</span><b>50 talik test</b><small>Hamma mavzudan 50 ta savol</small></button>
+          <button class="tile t-n100" data-act="start" data-key="n100"><span class="t-ic">${ico('list')}</span><b>100 talik test</b><small>Hamma mavzudan 100 ta savol</small></button>
+          <button class="tile t-live" data-act="start" data-key="live3"><span class="t-ic">❤️</span><span><b>3 ta xatogacha</b><small>3 marta xato qilguningizcha davom etadi</small></span></button>
         <a class="tile pro-t" href="#/app/pro"><span class="t-ic">${ico('flame')}</span><span><b>Test Pro</b><small>Eng qiyin savollar. Bitta xato — yutqazish. Galichka va Master olish</small></span></a>
         </div>
         <div class="more-l"><button data-act="tv" data-v="custom">${ico('target')}<span>Savollar sonini va vaqtni o'zim tanlayman</span></button><button data-act="tv" data-v="packs">${ico('list')}<span>Tayyor to'plamlar (10, 20, 50, 100 talik)</span></button></div>`;
@@ -194,7 +205,7 @@
   /* ---------- amallar ---------- */
   V.acts = Object.assign(V.acts || {}, {
     tv(el) { T.view = el.dataset.v; V.rerender(); window.scrollTo(0, 0); },
-    quick() { Object.assign(T, { src: 'mix', count: 10, mode: 'practice', timed: false }); V.acts.play(); },
+    quick() { Object.assign(T, { src: 'mix', count: 20, mode: 'practice', timed: false }); V.acts.play(); },
     'topic-go'(el) { Object.assign(T, { src: el.dataset.src, count: 10, mode: 'practice', timed: false }); V.acts.play(); },
     cfg(el) { const k = el.dataset.k, v = el.dataset.v; T[k] = k === 'count' || k === 'packSize' ? +v : k === 'timed' ? v === 'true' : v; ensure(); },
     play() { if (!available(T.src)) { toast(T.src === 'mistakes' ? `Xato savollar yo'q, barakalla!` : `Bu manbada savol yo'q`); return; } V.acts.start({ dataset: { key: 'custom' } }); },

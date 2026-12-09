@@ -7,7 +7,7 @@
   const V = (window.V = window.V || {}), shell = (a, h) => V.shellStudent(a, h);
   const S = { cur: null, autoT: null };
   const START = 3, MAX_MISTAKES = 3, BONUS = [[20, 10], [50, 30]];
-  const L = 'ABCDEF';
+  const L = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'];
 
   const fresh = (prevBest) => ({ seed: (Date.now() & 0xffffff) + 11, picks: {}, mistakes: 0, correct: 0, streak: 0, maxStreak: 0, earned: 0, bonus: 0, over: false, best: prevBest || 0, startedAt: Date.now(), wrong: [] });
   const state = () => { if (!Store.s.run) { Store.s.run = fresh(0); Store.save(); } return Store.s.run; };
@@ -95,12 +95,12 @@
     'run-next'() { clearTimeout(S.autoT); const r = state(); S.cur = nextOpen(r, pool(r).slice(0, visible(r)), S.cur == null ? 0 : S.cur); paint(null); window.scrollTo({ top: 0, behavior: 'smooth' }); },
     'run-restart'() { S.cur = null; const r = state(); Store.s.run = fresh(Math.max(r.best || 0, solvedCount(r))); Store.save(); paint(null); window.scrollTo(0, 0); },
   });
-  /* klaviatura: A B C D / F1–F4 — variant belgilaydi; xatodan keyin Enter / → — keyingi savol */
+  /* klaviatura: F1–F4 / 1–4 / A B C D — variant belgilaydi; xatodan keyin Enter / → — keyingi savol */
   document.addEventListener('keydown', (e) => {
     if (!document.getElementById('run-root') || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     if (document.getElementById('modal')) return;
-    let idx = -1; const m = /^F([1-8])$/.exec(e.key), c = /^Key([A-H])$/.exec(e.code || '');
+    let idx = -1; const m = /^F([1-8])$/.exec(e.key) || /^Digit([1-8])$/.exec(e.code || '') || /^Numpad([1-8])$/.exec(e.code || ''), c = /^Key([A-H])$/.exec(e.code || '');
     if (m) idx = +m[1] - 1; else if (c) idx = c[1].charCodeAt(0) - 65;
     if (idx >= 0) { const b = document.querySelectorAll('#run-root .run-q:not(.done) .opt')[idx]; if (!b) return; e.preventDefault(); if (e.repeat) return; if (!b.disabled) b.click(); return; }
     if ((e.key === 'Enter' || e.key === 'ArrowRight') && !e.repeat) { const b = document.querySelector('#run-root [data-act="run-next"]') || document.querySelector('#run-root [data-act="run-restart"]'); if (b) { e.preventDefault(); b.click(); } }
