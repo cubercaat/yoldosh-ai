@@ -12,7 +12,7 @@
   const freeToast = () => UI_.toast && UI_.toast("🎉 Hozir barcha imkoniyatlar BEPUL — hech narsa to'lash shart emas");
   V.acts = V.acts || {};
   for (const k of ['pay', 'pay-tier', 'pay-do']) { const o = V.acts[k]; V.acts[k] = function (el) { if (free()) { if (UI_.closeModal) UI_.closeModal(); freeToast(); return; } return o && o.apply(this, arguments); }; }
-  const FREE_LIST = ["Imtihonda tushadigan 1276 ta rasmiy savol — rasmlari va izohlari bilan", "Haqiqiy imtihondek sinov: 20 savol, 25 daqiqa", "Xatolar daftari, saqlanganlar, o'xshash savollar", "Duel, batl va reytinglar", "AI yordamchi, ovozli sharhlar, darslik"];
+  const FREE_LIST = ["Imtihonda tushadigan 1274 ta rasmiy savol — rasmlari va izohlari bilan", "Haqiqiy imtihondek sinov: 20 savol, 25 daqiqa", "Xatolar daftari, saqlanganlar, o'xshash savollar", "Duel, batl va reytinglar", "AI yordamchi, ovozli sharhlar, darslik"];
   const prem = V.premium;
   V.premium = function () {
     if (!free()) return prem ? prem() : { redirect: '#/app' };

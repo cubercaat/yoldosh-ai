@@ -313,7 +313,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 32px;padding-block:28px calc(40px
     </div>
     <div class="slide rv off" data-s="1">
       <h2 class="h1" style="font-size:clamp(40px,6vw,92px)"><span class="ln"><span>Imtihon kuni</span></span><span class="ln"><span>hech narsa</span></span><span class="ln"><span>yangi bo'lmaydi.</span></span></h2>
-      <div class="specs fd"><div><b>1276</b>rasmiy savol</div><div><b>64</b>bilet</div><div><b>12</b>avtodrom mashqi</div></div>
+      <div class="specs fd"><div><b>1274</b>rasmiy savol</div><div><b>64</b>bilet</div><div><b>12</b>avtodrom mashqi</div></div>
     </div>
   </div></div>
   <div class="scrollhint" id="hint" aria-hidden="true"></div>
@@ -431,7 +431,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 32px;padding-block:28px calc(40px
 <section class="price w" id="narx">
   <div class="rv"><p class="eyebrow fd" style="transition-delay:0s">Tariflar</p><h2 class="h2"><span class="ln"><span>Bepul boshlang.</span></span><span class="ln"><span class="dim">Kerak bo'lsa oshiring.</span></span></h2></div>
   <div class="tiers">
-    <div class="tier"><h3>Pro</h3><div class="pr">99 000<small>so'm / oy</small></div><ul><li>Barcha 1276 savol, 64 bilet</li><li>Xato daftari</li><li>Sinov imtihoni</li></ul><a class="btn g" href="#/register">Pro'ni tanlash</a></div>
+    <div class="tier"><h3>Pro</h3><div class="pr">99 000<small>so'm / oy</small></div><ul><li>Barcha 1274 savol, 64 bilet</li><li>Xato daftari</li><li>Sinov imtihoni</li></ul><a class="btn g" href="#/register">Pro'ni tanlash</a></div>
     <div class="tier hi"><h3>Premium<span>Ko'p tanlanadi</span></h3><div class="pr">139 000<small>so'm / oy</small></div><ul><li>Pro'dagi hammasi</li><li>Ovozli tushuntirish</li><li>Duel va reyting</li></ul><a class="btn a" href="#/register">Premium'ni tanlash</a></div>
     <div class="tier"><h3>Max</h3><div class="pr">149 000<small>so'm / oy</small></div><ul><li>Premium'dagi hammasi</li><li>3D avtodrom va simulyator</li><li>Ustoz bilan onlayn darslar</li></ul><a class="btn g" href="#/register">Max'ni tanlash</a></div>
   </div>
@@ -441,7 +441,7 @@ footer .w{display:flex;flex-wrap:wrap;gap:12px 32px;padding-block:28px calc(40px
 <section class="faq w">
   <div class="rv"><h2 class="h2"><span class="ln"><span>Savollar</span></span></h2></div>
   <div>
-    <details><summary>Savollar rasmiy imtihondagidek bo'ladimi?</summary><p>Ha. 1276 savolning hammasi amaldagi rasmiy bazadan olingan va 64 ta biletga joylangan.</p></details>
+    <details><summary>Savollar rasmiy imtihondagidek bo'ladimi?</summary><p>Ha. 1274 savolning hammasi amaldagi rasmiy bazadan olingan va 64 ta biletga joylangan.</p></details>
     <details><summary>Ro'yxatdan o'tmasdan sinab ko'rsam bo'ladimi?</summary><p>Bo'ladi. 20 ta savolni hech qanday ro'yxatsiz yechasiz.</p></details>
     <details><summary>Imtihondan yiqilsam qachon qayta topshiraman?</summary><p>2026-yil 1-apreldan nazariy imtihonni keyingi ish kuni, amaliy imtihonni kamida 7 kundan keyin qayta topshirish mumkin. Nazariy natija 2 oy amal qiladi.</p></details>
     <details><summary>Internet bo'lmasa ishlaydimi?</summary><p>Savollar telefoningizga yuklab olinadi, keyin testlar internetsiz ishlaydi.</p></details>
