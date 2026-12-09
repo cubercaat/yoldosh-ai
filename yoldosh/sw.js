@@ -3,7 +3,7 @@
      internet yo'q/sekin bo'lsa saqlangan nusxa ochiladi.
    - Og'ir fayllar (simulyator, rasmlar) birinchi ko'rilganda saqlanadi va keyin internetsiz ochiladi.
    - Server so'rovlari (API) tegilmaydi. */
-const V = 'chorraha-static-v5';
+const V = 'chorraha-static-v6';
 const HEAVY = /\/(sim\/(assets|models|draco|basis)|img)\//;
 const LIGHT = /\.(?:html|js|css|webmanifest|json|png|svg|ico|webp|mjs)$|\/$/;
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const c = await caches.open(V);
       try {
-        const res = await withTimeout(fetch(r), r.mode === 'navigate' ? 4500 : 6000);
+        const res = await withTimeout(fetch(r.mode === 'navigate' ? r : new Request(r, { cache: 'no-cache' })), r.mode === 'navigate' ? 4500 : 6000);   // brauzer keshidan eski fayl olinmasin
         if (res.ok && res.status === 200) c.put(r, res.clone()).catch(() => { });
         return res;
       } catch (err) {
