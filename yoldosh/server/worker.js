@@ -70,7 +70,21 @@ async function onUpdate(env, upd) {
   const m = upd && upd.message; if (!m || !m.from || m.chat.type !== 'private') return;
   if (await onDailyCommand(env, m)) return;
   if (await botPayMessage(env, m, findPromo)) return;
+  if (m.contact) {                                       // telefon raqamini ulash (saytda raqam bilan kirish uchun)
+    const c = m.contact, phone = normPhone(c.phone_number);
+    if (String(c.user_id) !== String(m.from.id) || !phone) { await tgCall(env, 'sendMessage', { chat_id: m.chat.id, text: "Iltimos, o'zingizning raqamingizni pastdagi tugma orqali yuboring.", reply_markup: { remove_keyboard: true } }); return; }
+    await env.DB.prepare('INSERT INTO phones (phone, tg_id, username, first, last, created) VALUES (?,?,?,?,?,?) ON CONFLICT(phone) DO UPDATE SET tg_id = excluded.tg_id, username = excluded.username, first = excluded.first, last = excluded.last')
+      .bind(phone, String(m.from.id), m.from.username || '', m.from.first_name || '', m.from.last_name || '', Date.now()).run();
+    await env.DB.prepare('UPDATE users SET phone = ? WHERE tg_id = ?').bind(phone, String(m.from.id)).run();
+    await tgCall(env, 'sendMessage', { chat_id: m.chat.id, text: `✅ Raqamingiz ulandi: ${phone}\n\nEndi saytda shu raqamni yozing — kirish kodi shu yerga keladi.`, reply_markup: { remove_keyboard: true } });
+    await tgCall(env, 'sendMessage', { chat_id: m.chat.id, text: 'Saytga qaytish:', reply_markup: { inline_keyboard: [[{ text: '🚗 Chorraha', url: siteUrl(env) + '#/login' }]] } });
+    return;
+  }
   const text = String(m.text || ''), arg = (/^\/start(?:@\w+)?\s+(\S+)/.exec(text) || [])[1];
+  if (arg === 'phone' || /^\/raqam(@\w+)?$/.test(text)) {
+    await tgCall(env, 'sendMessage', { chat_id: m.chat.id, text: "📱 Saytga telefon raqamingiz bilan kirish uchun raqamingizni ulang.\n\nPastdagi «Raqamni yuborish» tugmasini bosing.", reply_markup: { keyboard: [[{ text: '📱 Raqamni yuborish', request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
+    return;
+  }
   if (arg && TOKEN_RE.test(arg)) {
     const pending = await env.AUTH.get('p:' + arg);
     if (!pending) { await tgSend(env, m.chat.id, "Bu havola eskirgan yoki noto'g'ri. Iltimos, saytga qaytib «Telegram orqali davom etish» tugmasini qayta bosing."); return; }
@@ -114,6 +128,20 @@ async function checkAdminCred(env, user, pass) {            // ADMIN_CRED = logi
   const got = await pbkdf2(String(pass || ''), unb64(salt), +it || 100000), want = unb64(hash); let d = got.length ^ want.length; for (let i = 0; i < want.length; i++) d |= (got[i] || 0) ^ want[i];
   const a = enc.encode(String(user || '').toLowerCase()), bb = enc.encode(lg.toLowerCase()); let e = a.length ^ bb.length; for (let i = 0; i < bb.length; i++) e |= (a[i] || 0) ^ bb[i];
   return d === 0 && e === 0;
+}
+/* ---- Talaba: ixtiyoriy login + parol (PBKDF2), telefon raqami orqali kod ---- */
+const LOGIN_RE = /^[a-z0-9_.]{4,24}$/;
+async function hashPass(pass) { const salt = crypto.getRandomValues(new Uint8Array(16)); return '100000:' + b64u(salt) + ':' + b64u(await pbkdf2(pass, salt, 100000)); }
+async function checkPass(stored, pass) {
+  const [it, salt, hash] = String(stored || '').split(':'); if (!hash) { await pbkdf2(String(pass || ''), new Uint8Array(16), 100000); return false; }
+  const got = await pbkdf2(String(pass || ''), unb64(salt), +it || 100000), want = unb64(hash); let d = got.length ^ want.length; for (let i = 0; i < want.length; i++) d |= (got[i] || 0) ^ want[i]; return d === 0;
+}
+/** O'zbekiston raqami: +998XXXXXXXXX ko'rinishiga keltiradi (bo'lmasa '') */
+const normPhone = (v) => { let d = String(v || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return /^998\d{9}$/.test(d) ? '+' + d : ''; };
+async function loginResult(env, u) {
+  await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), u.id).run();
+  const st = await env.DB.prepare('SELECT json FROM state WHERE user_id = ?').bind(u.id).first();
+  return { existing: true, session: await makeSession(env, u.id), user: pubUser(u, env), state: st ? JSON.parse(st.json) : null };
 }
 async function makeAdminSession(env) { const exp = Date.now() + 12 * 36e5, p = 'a.' + exp; return p + '.' + await hmac(env, p); }
 async function readAdminSession(env, req) {
@@ -179,6 +207,9 @@ let _mig = false;
 /** D1 da migratsiya yo'q: yangi ustunlar birinchi so'rovda qo'shiladi (bor bo'lsa xato e'tiborsiz) */
 async function migrate(env) {
   if (_mig) return; _mig = true;
+  for (const q of ['ALTER TABLE users ADD COLUMN login TEXT', 'ALTER TABLE users ADD COLUMN pass TEXT', 'ALTER TABLE users ADD COLUMN phone TEXT',
+    'CREATE UNIQUE INDEX IF NOT EXISTS users_login ON users (login)', 'CREATE INDEX IF NOT EXISTS users_phone ON users (phone)',
+    'CREATE TABLE IF NOT EXISTS phones (phone TEXT PRIMARY KEY, tg_id TEXT NOT NULL, username TEXT, first TEXT, last TEXT, created INTEGER)']) { try { await env.DB.prepare(q).run(); } catch (e) { /* bor */ } }
   await migrateBotPay(env);
   for (const q of [
     "CREATE TABLE IF NOT EXISTS chat_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, user_id INTEGER NOT NULL, name TEXT NOT NULL, tier TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'text', body TEXT NOT NULL DEFAULT '', voice_id INTEGER NOT NULL DEFAULT 0, ts INTEGER NOT NULL)",
@@ -225,7 +256,7 @@ async function giftPromo(env, p, u) {
   await env.DB.prepare('UPDATE users SET prem_until = ?, prem_tier = ? WHERE id = ?').bind(until, tier, u.id).run();
   return { until, tier };
 }
-const pubUser = (u, env) => ({ admin: env ? isAdminUser(env, u) : false, prem_until: u.prem_until || 0, prem_tier: tierOf(u), id: u.id, first: u.first, last: u.last, region: u.region, group: u.group_code, points: u.points, username: u.username, secret: u.secret ? 1 : 0 });
+const pubUser = (u, env) => ({ login: u.login || '', has_pass: u.pass ? 1 : 0, phone: u.phone ? String(u.phone).replace(/^(\+998\d{2})\d{3}(\d{2})(\d{2})$/, '$1 *** $2 $3') : '', admin: env ? isAdminUser(env, u) : false, prem_until: u.prem_until || 0, prem_tier: tierOf(u), id: u.id, first: u.first, last: u.last, region: u.region, group: u.group_code, points: u.points, username: u.username, secret: u.secret ? 1 : 0 });
 
 /** foydalanuvchi va unga bog'liq barcha ma'lumotni o'chirish (hisobni o'chirish ham, admin ham shuni ishlatadi) */
 async function purgeUser(env, uid) {
@@ -448,6 +479,49 @@ export default {
         const token = newToken(); await env.AUTH.put('c:' + token, JSON.stringify({ id: tu.id, username: tu.username || '', first: tu.first_name || '', last: tu.last_name || '' }), { expirationTtl: TTL });
         return json(env, { existing: false, token });
       }
+      if (url.pathname === '/auth/login') {               // login + parol bilan kirish
+        const login = String(b.login || '').trim().toLowerCase(), ip = req.headers.get('cf-connecting-ip') || 'x';
+        if (await over(env, 'rl:lg:' + ip, 20, 900) || await over(env, 'rl:lgu:' + login, 8, 900)) return tooMany(env);
+        const u = LOGIN_RE.test(login) ? await env.DB.prepare(`SELECT ${await userCols(env)} FROM users WHERE login = ?`).bind(login).first() : null;
+        if (!(await checkPass(u && u.pass, String(b.password || ''))) || !u) return json(env, { error: "Login yoki parol noto'g'ri" }, 401);
+        return json(env, await loginResult(env, u));
+      }
+      if (url.pathname === '/auth/setpass') {             // kirgan talaba login va parol o'rnatadi/almashtiradi
+        const u = await sessionUser(env, req); if (!u) return json(env, { error: 'kirish kerak' }, 401);
+        if (await over(env, 'rl:sp:' + u.id, 10, 3600)) return tooMany(env);
+        const login = String(b.login || '').trim().toLowerCase(), pw = String(b.password || '');
+        if (!LOGIN_RE.test(login)) return json(env, { error: "Login 4–24 belgi: lotin harflari, raqam, _ yoki ." }, 400);
+        if (pw.length < 6 || pw.length > 64) return json(env, { error: "Parol kamida 6 belgi bo'lsin" }, 400);
+        const taken = await env.DB.prepare('SELECT id FROM users WHERE login = ? AND id != ?').bind(login, u.id).first(); if (taken) return json(env, { error: 'Bu login band, boshqasini tanlang' }, 409);
+        if (u.pass && !(await checkPass(u.pass, String(b.old || '')))) return json(env, { error: "Eski parol noto'g'ri" }, 403);
+        await env.DB.prepare('UPDATE users SET login = ?, pass = ? WHERE id = ?').bind(login, await hashPass(pw), u.id).run();
+        return json(env, { ok: true, login });
+      }
+      if (url.pathname === '/auth/phone/start') {         // telefon raqamiga Telegram bot orqali kod yuborish
+        const phone = normPhone(b.phone), ip = req.headers.get('cf-connecting-ip') || 'x'; if (!phone) return json(env, { error: "Raqamni to'g'ri yozing: +998 90 123 45 67" }, 400);
+        if (await over(env, 'rl:ph:' + ip, 15, 3600) || await over(env, 'rl:phn:' + phone, 5, 900)) return tooMany(env);
+        const bot = String(env.BOT_USERNAME || '').replace(/^@/, '');
+        const link = await env.DB.prepare('SELECT * FROM phones WHERE phone = ?').bind(phone).first();
+        if (!link) return json(env, { need_bot: true, link: `https://t.me/${bot}?start=phone` });
+        const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await env.AUTH.put('pc:' + phone, JSON.stringify({ code, tries: 0, tg: { id: link.tg_id, username: link.username || '', first: link.first || '', last: link.last || '' } }), { expirationTtl: 300 });
+        await tgSend(env, link.tg_id, `🔐 Chorraha kirish kodi: ${code}\n\nKodni hech kimga bermang. 5 daqiqa amal qiladi.\nSiz so'ramagan bo'lsangiz, bu xabarga e'tibor bermang.`);
+        return json(env, { sent: true });
+      }
+      if (url.pathname === '/auth/phone/verify') {
+        const phone = normPhone(b.phone); if (!phone) return json(env, { error: 'raqam xato' }, 400);
+        const raw = await env.AUTH.get('pc:' + phone); if (!raw) return json(env, { error: 'Kod eskirgan. Qaytadan yuboring' }, 400);
+        const pc = JSON.parse(raw);
+        if (!safeEq(String(b.code || '').replace(/\D/g, ''), pc.code)) {
+          pc.tries++; if (pc.tries >= 5) await env.AUTH.delete('pc:' + phone); else await env.AUTH.put('pc:' + phone, JSON.stringify(pc), { expirationTtl: 300 });
+          return json(env, { error: pc.tries >= 5 ? "Ko'p xato. Kodni qaytadan so'rang" : "Kod noto'g'ri" }, 400);
+        }
+        await env.AUTH.delete('pc:' + phone);
+        const u = await env.DB.prepare(`SELECT ${await userCols(env)} FROM users WHERE tg_id = ?`).bind(String(pc.tg.id)).first();
+        if (u) { if (!u.phone) await env.DB.prepare('UPDATE users SET phone = ? WHERE id = ?').bind(phone, u.id).run(); return json(env, await loginResult(env, u)); }
+        const token = newToken(); await env.AUTH.put('c:' + token, JSON.stringify(Object.assign({}, pc.tg, { phone })), { expirationTtl: TTL });
+        return json(env, { existing: false, token });
+      }
       if (url.pathname === '/auth/complete') {
         const t = String(b.token || ''); if (!TOKEN_RE.test(t)) return json(env, { error: 'token xato' }, 400);
         const c = await env.AUTH.get('c:' + t); if (!c) return json(env, { error: 'tasdiqlanmagan yoki eskirgan' }, 400);
@@ -458,6 +532,7 @@ export default {
           await env.DB.prepare('INSERT INTO users (tg_id, username, first, last, region, group_code, ref, points, created, last_seen) VALUES (?,?,?,?,?,?,?,0,?,?)')
             .bind(String(tg.id), clean(tg.username, 40), first, last, clean(b.region, 40), clean(b.code, 12).toUpperCase(), clean(b.ref, 12).toUpperCase(), Date.now(), Date.now()).run();
           u = await env.DB.prepare(`SELECT ${await userCols(env)} FROM users WHERE tg_id = ?`).bind(String(tg.id)).first();
+          if (tg.phone) { try { await env.DB.prepare('UPDATE users SET phone = ? WHERE id = ?').bind(normPhone(tg.phone), u.id).run(); } catch (e) { } }
           if (u.ref) await onRegister(env, u.id, u.ref);
           if (b.promo) {
             const f = await findPromo(env, b.promo, u.id);
@@ -674,7 +749,8 @@ export default {
         const t = String(b.token || ''); if (!TOKEN_RE.test(t)) return json(env, { ok: false });
         const c = await env.AUTH.get('c:' + t); if (!c) return json(env, { ok: false, pending: !!(await env.AUTH.get('p:' + t)) });
         if (b.consume) { await env.AUTH.delete('c:' + t); await env.AUTH.delete('p:' + t); }
-        return json(env, { ok: true, tg: JSON.parse(c) });
+        const tgc = JSON.parse(c), ex = await env.DB.prepare('SELECT id FROM users WHERE tg_id = ?').bind(String(tgc.id)).first();
+        return json(env, { ok: true, tg: tgc, exists: !!ex });
       }
       if (url.pathname === '/chat/send') {
         const u = await sessionUser(env, req); if (!u) return json(env, { error: 'kirish kerak' }, 401);

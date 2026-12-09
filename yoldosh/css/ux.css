@@ -188,3 +188,12 @@ html.imgfs-open,html.imgfs-open body{overflow:hidden}
 @media(max-width:560px){.tiles{gap:10px}.tiles .tile{min-height:112px;padding:14px}.tiles .tile b{font-size:16.5px}.tiles .tile small{font-size:13px}.tiles .tile .t-ic{width:40px;height:40px}}
 .tiles .tile.t-live{flex-direction:row;align-items:center;gap:14px}.tiles .tile.t-live .t-ic{margin-bottom:0;flex:none}
 .tiles .tile.t-live b,.tiles .tile.t-live small{display:block}
+/* Kirish: login/parol va telefon */
+.auth2 .tg-btn{margin:6px 0 18px}
+.a2-tabs{display:flex;gap:6px;padding:4px;border-radius:12px;background:var(--bg2);margin-bottom:14px}
+.a2-tabs button{flex:1;border:0;background:transparent;color:var(--mute);font:inherit;font-weight:700;padding:10px;border-radius:9px;cursor:pointer}
+.a2-tabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.a2-pane{display:grid;gap:12px}
+.a2-note{font-size:13px;margin:0}
+.a2-botb{font-size:14px}
+.auth2 [hidden]{display:none!important}
