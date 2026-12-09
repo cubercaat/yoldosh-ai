@@ -140,7 +140,10 @@ export const TIERS = { pro: { name: 'Pro', price: 99000 }, premium: { name: 'Pre
 const tierOf = (u) => (u.prem_until || 0) > Date.now() ? (u.prem_tier in TIERS ? u.prem_tier : 'pro') : '';
 const TRANK = { '': 0, pro: 1, premium: 2, max: 3 };
 /** foydalanuvchining amaldagi tarifi (admin = max) */
-const effTier = (env, u) => (u && isAdminUser(env, u)) ? 'max' : tierOf(u || {});
+/* «Hamma funksiya bepul» (admin sozlamasi allFree; yozilmagan bo'lsa — bepul). Har so'rov boshida yangilanadi. */
+let FREE_ALL = true;
+const siteCfg = (env) => memo('config', 60e3, async () => { const rows = await env.DB.prepare('SELECT k, v FROM settings').all(); const o = {}; for (const r of rows.results || []) { if (r.k === 'fsub') continue; try { o[r.k] = JSON.parse(r.v); } catch (e) { } } return o; });
+const effTier = (env, u) => (u && (FREE_ALL || isAdminUser(env, u))) ? 'max' : tierOf(u || {});
 const hasTier = (env, u, min) => TRANK[effTier(env, u)] >= TRANK[min];
 const need = (env, min) => json(env, { error: `Bu imkoniyat ${TIERS[min].name} tarifidan boshlab ochiladi`, need: min }, 403);
 const WEEK = 7 * 864e5, TZ = 5 * 36e5;
@@ -254,6 +257,7 @@ export default {
   async fetch(req, env, ctx) {
     _origin = req.headers.get('origin') || '';
     if (req.method !== 'OPTIONS') await migrate(env);
+    if (req.method !== 'OPTIONS') { try { FREE_ALL = (await siteCfg(env)).allFree !== false; } catch (e) { FREE_ALL = true; } }
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(env) });
     const url = new URL(req.url);
     if (req.method !== 'GET') _memo.clear();   // har qanday yozuvdan keyin kesh yangilanadi
@@ -341,7 +345,7 @@ export default {
           return json(env, { schools: (rows.results || []).map(s => ({ ...pubSchool(s), active: !!s.active, leads: s.leads, free_until: s.free_until, per_student: s.per_student, tg_chat: s.tg_chat })) });
         }
         if (url.pathname === '/config') {                       // ochiq: sayt sozlamalari (narxlar va h.k.)
-          const o = await memo('config', 60e3, async () => { const rows = await env.DB.prepare('SELECT k, v FROM settings').all(); const o = {}; for (const r of rows.results || []) { if (r.k === 'fsub') continue; try { o[r.k] = JSON.parse(r.v); } catch (e) { } } return o; });
+          const o = await siteCfg(env);
           return cachedJson(env, { settings: o });
         }
         if (url.pathname === '/content') {                      // ochiq: admin qo'shgan savollar va tahrirlar
