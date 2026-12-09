@@ -162,7 +162,7 @@
     const foot = pro ? `<div class="q-foot"><span class="mute" style="align-self:center">Bitta xato — yutqazish. Shoshiling, vaqt kam. <span class="kbd-h">⌨ F1–F4 yoki 1–4</span></span></div>` : exam
       ? `<div class="q-foot"><button class="btn ghost" data-act="prev" ${z.i === 0 ? 'disabled' : ''}>← Oldingi</button><span class="mute kbd-h" style="align-self:center;text-align:center">⌨ F1–F4 yoki 1–4 · ← →</span>${last ? `<button class="btn primary" data-act="finish">Yakunlash</button>` : `<button class="btn primary" data-act="next">Keyingi ${ico('arrow')}</button>`}</div>`
       : `<div class="q-foot"><button class="btn ghost q-prev" data-act="prev" ${z.i === 0 ? 'disabled' : ''}>← Oldingi</button><span class="mute q-hint">${rev ? '' : 'Javobni tanlang <span class="kbd-h">⌨ F1–F4 yoki 1–4</span>'}</span>${rev ? `<button class="btn primary q-next" data-act="${last ? 'finish' : 'next'}">${last ? 'Natijani ko\'rish' : 'Keyingi'} ${ico('arrow')}</button>` : `<button class="btn soft q-next" data-act="${last ? 'finish' : 'next'}">${last ? 'Yakunlash' : 'O\'tkazish'} ${ico('arrow')}</button>`}</div>`;
-    return `<div class="q-top"><div class="prog"><div class="mute" style="font-size:13px;font-weight:700;margin-bottom:6px">${z.title || title(z.key)} · ${z.i + 1}/${z.list.length}</div>${bar((z.i + (rev ? 1 : 0)) / z.list.length * 100, 'var(--acc)')}</div>${streak >= 2 && !exam ? `<span class="q-streak">🔥 <b>${streak}</b> ketma-ket</span>` : ''}${z.endAt ? `<span class="q-timer" id="qt">--:--</span>` : ''}${V.fsBtns ? V.fsBtns() : ''}<button class="btn sm ghost" data-act="quit" aria-label="Chiqish">${ico('x')}</button></div>
+    return `<div class="q-top"><div class="prog"><div class="mute" style="font-size:13px;font-weight:700;margin-bottom:6px">${z.title || title(z.key)} · ${z.lives ? (z.i + 1) + '-savol' : (z.i + 1) + '/' + z.list.length}</div>${bar((z.i + (rev ? 1 : 0)) / z.list.length * 100, 'var(--acc)')}</div>${streak >= 2 && !exam ? `<span class="q-streak">🔥 <b>${streak}</b> ketma-ket</span>` : ''}${z.lives ? `<span class="q-lives" aria-label="Qolgan imkoniyat">${'❤️'.repeat(Math.max(0, z.lives - (z.wrong || 0)))}${'🤍'.repeat(Math.min(z.lives, z.wrong || 0))}</span>` : ''}${z.endAt ? `<span class="q-timer" id="qt">--:--</span>` : ''}${V.fsBtns ? V.fsBtns() : ''}<button class="btn sm ghost" data-act="quit" aria-label="Chiqish">${ico('x')}</button></div>
       ${!pro && z.list.length > 1 ? `<div class="qnav ${z.list.length > 30 ? 'qscroll' : ''}" role="navigation" aria-label="Savollar">${z.list.map((_, i) => { const p = z.picks[i], st = exam ? (p != null ? 'ans' : '') : p == null ? '' : p === z.list[i].answer ? 'okq' : 'badq'; return `<button class="${i === z.i ? 'cur' : ''} ${st}" data-act="jump" data-i="${i}">${i + 1}</button>`; }).join('')}</div>` : ''}
       <div class="q-card ${hasMedia ? 'has-media' : ''}">${rev && !exam && pick === q.answer ? `<span class="plus1">+1 ball</span>` : ''}<div style="margin-bottom:16px"><span class="chip">${esc(q.topicName)}</span><span class="chip lvl ${q.level === 3 ? 'bad' : q.level === 2 ? 'warn' : 'ok'}">${BANK.LEVEL[q.level]}</span><button class="bm-b ${(Store.s.saved || []).includes(q.id) ? 'on' : ''}" data-act="save-q" data-id="${q.id}" aria-label="Saqlash">${ico('bookmark')}</button></div><h2>${esc(q.text)}</h2>${qMedia(q)}<div class="opts ${imgs ? 'imgs' : ''}">${opts}</div>${ai}${rev && V.chapterRef ? V.chapterRef(q) : ''}${foot}</div>`;
   }
@@ -189,6 +189,7 @@
   };
   function finish() {
     const z = S.quiz; if (!z || z.done) return; z.done = true; clearInterval(S.timer);
+    if (z.lives) { let last = -1; z.picks.forEach((p, i) => { if (p != null) last = i; }); z.list = z.list.slice(0, Math.max(1, last + 1)); }
     const mistakes = [], byTopic = {}; let correct = 0;
     z.list.forEach((q, i) => {
       const p = z.picks[i];
@@ -197,7 +198,7 @@
     });
     const sec = Math.round((Date.now() - z.start) / 1000), total = z.list.length, pct = Math.round(correct / total * 100);
     if (z.mode === 'exam') Store.addExam(correct, total, sec, byTopic);
-    S.result = { key: z.key, title: z.title, mode: z.mode, total, correct, pct, mistakes, byTopic, sec, pass: pct >= CFG.passPercent, timedOut: !!(z.endAt && Date.now() >= z.endAt) };
+    S.result = { lives: z.lives || 0, key: z.key, title: z.title, mode: z.mode, total, correct, pct, mistakes, byTopic, sec, pass: pct >= CFG.passPercent, timedOut: !!(z.endAt && Date.now() >= z.endAt) };
     if (V.onFinish) V.onFinish(z, S.result);
     location.hash = '#/app/result';
   }
@@ -213,10 +214,10 @@
   V.result = () => {
     const R = S.result; if (!R) return { redirect: '#/app/tests' };
     const good = (R.mode === 'exam' || R.mode === 'pro') ? R.pass : R.pct >= 70, col = good ? 'rgba(52,211,153,.2)' : 'rgba(255,92,112,.18)';
-    const label = R.mode === 'pro' ? (R.pass ? `Test Pro: g'alaba!` : R.pro && R.pro.cheat ? `Sahifadan chiqdingiz — hisoblanmadi` : R.timedOut ? `Vaqt tugadi` : `Yutqazdingiz: bitta xato`) : R.mode === 'exam' ? (R.pass ? `Imtihondan o'tdingiz!` : `Bu safar o'tolmadingiz`) : R.pct >= 90 ? `Zo'r natija!` : R.pct >= 70 ? `Yaxshi!` : `Mashqni davom ettiramiz`;
+    const label = R.lives ? `${R.correct} ta to'g'ri javob — ${R.lives} ta xato bilan` : R.mode === 'pro' ? (R.pass ? `Test Pro: g'alaba!` : R.pro && R.pro.cheat ? `Sahifadan chiqdingiz — hisoblanmadi` : R.timedOut ? `Vaqt tugadi` : `Yutqazdingiz: bitta xato`) : R.mode === 'exam' ? (R.pass ? `Imtihondan o'tdingiz!` : `Bu safar o'tolmadingiz`) : R.pct >= 90 ? `Zo'r natija!` : R.pct >= 70 ? `Yaxshi!` : `Mashqni davom ettiramiz`;
     return {
       html: shell('tests', `<div class="quiz" style="max-width:900px">
-      <div class="res-hero" style="--rc:${col}"><span class="chip ${good ? 'ok' : 'bad'}">${R.title || title(R.key)}</span><div class="big" style="color:${tone(R.pct)};margin:16px 0 6px">${R.pct}%</div><h2 style="margin-bottom:8px">${label}</h2><p class="mute">${R.correct} / ${R.total} to'g'ri · ${Math.floor(R.sec / 60)} daq ${R.sec % 60} son</p>
+      <div class="res-hero" style="--rc:${col}"><span class="chip ${good ? 'ok' : 'bad'}">${R.title || title(R.key)}</span><div class="big" style="color:${tone(R.pct)};margin:16px 0 6px">${R.lives ? R.correct : R.pct + '%'}</div><h2 style="margin-bottom:8px">${label}</h2><p class="mute">${R.lives ? `${R.total} ta savol yechildi` : `${R.correct} / ${R.total} to'g'ri`} · ${Math.floor(R.sec / 60)} daq ${R.sec % 60} son</p>
         <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px"><button class="btn primary" data-act="start" data-key="${retryKey(R.key)}">Qayta urinish</button>${R.mistakes.length ? `<button class="btn ghost" data-act="start" data-key="mistakes">Xatolarni takrorlash</button>` : ''}<a class="btn ghost" href="#/app">Bosh sahifa</a></div></div>
       ${V.resultExtra ? V.resultExtra(R) : ''}
       <div class="card mt"><div class="h-sec">Mavzular bo'yicha</div>${Object.keys(R.byTopic).map(id => { const b = R.byTopic[id], p = Math.round(b.ok / b.n * 100); return `<div class="trow"><span class="nm"><i class="dot" style="color:${BANK.topicById[id].hue}"></i><span>${BANK.topicById[id].name}</span></span>${bar(p)}<span class="pc">${b.ok}/${b.n}</span></div>`; }).join('')}</div>
@@ -382,13 +383,18 @@
         z.lock = true; qRender(); setTimeout(() => { z.lock = false; if (S.quiz === z && !z.done) { z.i++; qRender(); } }, 260); return;
       }
       if (z.mode === 'exam') { z.picks[z.i] = k; qRender(); return; }
-      if (z.revealed) return; z.picks[z.i] = k; z.revealed = true; Store.record(q, k, 'practice'); qRender();
+      if (z.revealed) return; z.picks[z.i] = k; z.revealed = true; Store.record(q, k, 'practice');
+      if (z.lives) {                                              // 3 ta xatogacha: yuraklar tugasa test yakunlanadi
+        if (k !== q.answer) z.wrong = (z.wrong || 0) + 1;
+        qRender();
+        if (z.wrong >= z.lives || z.i === z.list.length - 1) { clearTimeout(S.autoT); setTimeout(() => { if (S.quiz === z && !z.done) finish(); }, 1600); return; }
+      } else qRender();
       if (k === q.answer && z.i < z.list.length - 1) {            // to'g'ri javob: avtomatik keyingi savolga o'tadi
         const at = z.i; clearTimeout(S.autoT); S.autoT = setTimeout(() => { if (S.quiz === z && !z.done && z.i === at && z.revealed) V.acts.next(); }, 750); return;
       }
       const b = document.querySelector('.q-foot'); if (b) b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     },
-    next() { clearTimeout(S.autoT); const z = S.quiz, go = () => { z.i++; z.revealed = false; z.simple = false; qRender(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; if (z.mode === 'exam' && z.picks[z.i] == null) UI.confirmBox(`Bu savolga javob bermadingiz. Davom etamizmi?`, `Davom etish`, go); else go(); },
+    next() { clearTimeout(S.autoT); const z = S.quiz; if (z && z.lives && (z.wrong >= z.lives || z.i >= z.list.length - 1)) { finish(); return; } const go = () => { z.i++; z.revealed = false; z.simple = false; qRender(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; if (z.mode === 'exam' && z.picks[z.i] == null) UI.confirmBox(`Bu savolga javob bermadingiz. Davom etamizmi?`, `Davom etish`, go); else go(); },
     prev() { const z = S.quiz; if (z.i > 0) { z.i--; qRender(); } },
     finish() { const z = S.quiz; if (z.mode === 'exam') { const un = z.list.filter((_, i) => z.picks[i] == null).length; if (un) { UI.confirmBox(`${un} ta savolga javob bermadingiz. Yakunlaymizmi?`, `Yakunlash`, finish); return; } } finish(); },
     quit() { UI.confirmBox(`Testni to'xtatamizmi? Natija saqlanmaydi.`, `To'xtatish`, () => { clearInterval(S.timer); if (S.quiz) S.quiz.done = true; location.hash = '#/app/tests'; }); },
