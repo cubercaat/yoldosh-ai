@@ -148,5 +148,5 @@ const prio = (u) => u === '/' ? '1.0' : /^\/(prava-test|ru)\/$/.test(u) ? '0.9' 
 const all = [{ url: '/', alt: '/ru/' }, ...urls];
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
   all.map(u => `<url><loc>${SITE}${u.url}</loc><lastmod>${TODAY}</lastmod><priority>${prio(u.url)}</priority></url>`).join('\n') + `\n</urlset>\n`);
-fs.writeFileSync(path.join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /server/\nDisallow: /avtodrom/\n\nSitemap: ${SITE}/sitemap.xml\n`);
+fs.writeFileSync(path.join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /server/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log('sahifalar:', all.length);
