@@ -3,8 +3,8 @@
      internet yo'q/sekin bo'lsa saqlangan nusxa ochiladi.
    - Og'ir fayllar (simulyator, rasmlar) birinchi ko'rilganda saqlanadi va keyin internetsiz ochiladi.
    - Server so'rovlari (API) tegilmaydi. */
-const V = 'chorraha-static-v6';
-const HEAVY = /\/(sim\/(assets|models|draco|basis)|img)\//;
+const V = 'chorraha-static-v7';
+const HEAVY = /\/(sim\/(assets|models|draco|basis)|avtodrom\/(assets|models|images|sounds)|img)\//;
 const LIGHT = /\.(?:html|js|css|webmanifest|json|png|svg|ico|webp|mjs)$|\/$/;
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 

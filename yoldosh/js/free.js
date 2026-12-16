@@ -1,5 +1,5 @@
 /* Hozirgi rejim: 1) hamma funksiya BEPUL (admin panel → Sozlamalar → «Hamma funksiya bepul»);
-   2) 3D simulyator va avtodrom vaqtincha o'chiq (texnik ishlar). Bu fayl hammadan keyin yuklanadi. */
+   2) Simulyator bo'limi: yangi 3D avtodrom (avtodrom/) ishlaydi, Toshkent simulyatori hali texnik ishlarda. Bu fayl hammadan keyin yuklanadi. */
 (function () {
   'use strict';
   const V = (window.V = window.V || {}), CFG = window.YOLDOSH || {}, UI_ = window.UI || {};
@@ -25,7 +25,17 @@
   const off = (active) => () => ({ html: shell(active, `<div class="card sim-off"><div class="sim-off-i">🛠</div><h1>Simulyator vaqtincha ishlamayapti</h1>
       <p class="mute">Texnik ishlar olib borilmoqda — 3D simulyator va avtodrom tez orada qaytadi. Shu vaqtda testlar va sinov imtihonida tayyorlanishingiz mumkin.</p>
       <div class="ai-acts" style="justify-content:center"><a class="btn primary lg" href="#/app/tests">Testlarga o'tish</a><a class="btn soft" href="#/app">Bosh sahifa</a></div></div>`) });
-  V.drive = off('drive'); V.drivePlay = off('drive'); V.autodrom = off('drive'); V.adPlay = off('drive');
+  /* Yangi 3D avtodrom (yoldosh/avtodrom/) ishlaydi; Toshkent simulyatori hali texnik ishlarda. */
+  const AVT = 'avtodrom/?v=20261216';
+  const avtCard = `<a class="card d3-hero" href="${AVT}"><div class="d3-hi"><span class="chip ok">YANGI</span><h2>Avtodrom 3D</h2>
+      <p>Haqiqiy amaliy imtihon maydoni: 12 ta mashq — kamar, start, to'xtash chizig'i, estakada, 90° burilish, ilon izi, svetofor, boksga kirish, temir yo'l, tezlanish, avariya va parallel to'xtash. 32 ta jarima qoidasi, ball va o'tdi / o'tmadi natijasi.</p>
+      <div class="d3-meta"><span class="chip ok">Bepul · cheksiz</span><span class="chip">B va CD toifa</span><span class="chip">6 ta mashina</span></div></div>
+      <span class="d3-go"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></a>`;
+  V.drive = () => ({ html: shell('drive', `<div class="page-h"><div><h1>Simulyator</h1><p class="mute">Amaliy imtihonga 3D avtodromda tayyorlaning — telefonda ham, kompyuterda ham.</p></div></div>
+      ${avtCard}
+      <div class="card mt" style="padding:16px 18px"><b>🏙 Toshkent shahri simulyatori</b><p class="mute" style="margin:6px 0 0">Texnik ishlar olib borilmoqda — tez orada qaytadi.</p></div>`) });
+  V.drivePlay = () => ({ redirect: '#/app/drive' });
+  V.autodrom = off('drive'); V.adPlay = off('drive');
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href^="sim/"],a[href*="/sim/"],a[href^="avtodrom3d/"]'); if (!a) return;
     e.preventDefault(); location.hash = '#/app/drive';
