@@ -10,3 +10,12 @@ import/sheets/
 import/crops/
 import/.webhook_secret.txt
 yoldosh/server/.wrangler/
+
+# seo/build.mjs yasaydi (CI)
+/yoldosh/savol/
+/yoldosh/savollar/
+/yoldosh/ru/
+/yoldosh/prava-test/
+/yoldosh/sitemap.xml
+/yoldosh/robots.txt
+/yoldosh/css/seo.css

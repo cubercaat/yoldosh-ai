@@ -67,7 +67,7 @@
     let v; try { v = norm(pick()); } catch (e) { console.error('route', e); v = norm(V.landing()); }   // sahifa chizishda kutilmagan xato bo'lsa — bo'sh ekran o'rniga bosh sahifa
     if (v.redirect) { location.replace(v.redirect); return; }
     $app().innerHTML = v.html; unmount = v.unmount || null;
-    document.title = (/^#\/(app|panel)/.test(h) ? '' : '') + `Chorraha — prava kurslari uchun aqlli platforma`;
+    document.title = `Chorraha — Prava test 2026: haydovchilik guvohnomasi imtihoni, 1276 savol`;
     if (v.mount) v.mount();
     reveal();
     window.scrollTo(0, keepScroll ? y : 0);
