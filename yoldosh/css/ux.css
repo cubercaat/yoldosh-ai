@@ -197,3 +197,5 @@ html.imgfs-open,html.imgfs-open body{overflow:hidden}
 .a2-note{font-size:13px;margin:0}
 .a2-botb{font-size:14px}
 .auth2 [hidden]{display:none!important}
+.a2-st{display:block;min-height:18px;margin-top:4px;font-size:13px;color:var(--mute)}
+.a2-st.ok{color:#2F9E5F}.a2-st.bad{color:#D9534F}

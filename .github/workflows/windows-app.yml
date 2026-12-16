@@ -1,0 +1,37 @@
+name: Windows ilova
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows-app.yml']
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: O'rnatish va yig'ish
+        working-directory: desktop
+        shell: bash
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis portable --publish never
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chorraha-windows
+          path: |
+            desktop/dist/*.exe
+          retention-days: 30
+      - name: Yuklab olish havolasi (Release)
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete windows-latest --yes --cleanup-tag || true
+          gh release create windows-latest desktop/dist/Chorraha-Setup-*.exe desktop/dist/Chorraha-Portable-*.exe \
+            --title "Chorraha — Windows" --notes "Setup — kompyuterga o'rnatiladi. Portable — o'rnatmasdan ishlaydi. Windows «noma'lum nashriyotchi» desa: «Batafsil» → «Baribir ishga tushirish»."

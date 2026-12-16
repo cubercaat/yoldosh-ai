@@ -26,7 +26,15 @@ Aniq raqam yoki jarima haqida ishonching komil bo'lmasa, "ustozingizdan tasdiqla
 
 
 /* ---- Telegram orqali ro'yxatdan o'tish (deep-link) ---- */
-const TTL = 900;                                   // token 15 daqiqa yashaydi
+const TTL = 900;
+/* Kirish tokenlari D1'da (KV emas): KV turli joylarda bir daqiqagacha kech yangilanadi — sayt va bot boshqa-boshqa
+   Cloudflare nuqtasiga tushsa «havola eskirgan» yoki «tasdiqlanmadi» chiqardi. D1 darhol bir xil ko'rsatadi. */
+async function tokEnsure(env) { if (tokEnsure.ok) return; await env.DB.prepare('CREATE TABLE IF NOT EXISTS auth_tok (t TEXT PRIMARY KEY, tg TEXT, exp INTEGER NOT NULL)').run(); tokEnsure.ok = true; }
+async function tokSet(env, t, tg) { await tokEnsure(env); const exp = Date.now() + TTL * 1000; await env.DB.prepare('INSERT INTO auth_tok (t, tg, exp) VALUES (?,?,?) ON CONFLICT(t) DO UPDATE SET tg = excluded.tg, exp = excluded.exp').bind(t, tg ? JSON.stringify(tg) : null, exp).run(); }
+async function tokRow(env, t) { await tokEnsure(env); const r = await env.DB.prepare('SELECT tg, exp FROM auth_tok WHERE t = ?').bind(t).first(); return r && r.exp > Date.now() ? r : null; }
+const tokPending = async (env, t) => !!(await tokRow(env, t));
+const tokConfirmed = async (env, t) => { const r = await tokRow(env, t); return r && r.tg ? r.tg : null; };
+async function tokDel(env, t) { await tokEnsure(env); await env.DB.prepare('DELETE FROM auth_tok WHERE t = ? OR exp < ?').bind(t, Date.now()).run(); }                                   // token 15 daqiqa yashaydi
 const TOKEN_RE = /^[A-Za-z0-9_-]{20,64}$/;
 const newToken = () => { const a = new Uint8Array(18); crypto.getRandomValues(a); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const tgSend = (env, chat_id, text, button) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -36,10 +44,11 @@ const siteUrl = (env) => (env.SITE_URL || '').replace(/#.*$/, '').replace(/\/?$/
 /** Telegram ma'lumotini tasdiqlangan deb yozadi va "Saytga qaytish" tugmasini yuboradi */
 async function confirmLogin(env, chatId, from, token) {
   const u = { id: from.id, username: from.username || '', first: from.first_name || '', last: from.last_name || '' };
-  await env.AUTH.put('c:' + token, JSON.stringify(u), { expirationTtl: TTL });
-  await tgSend(env, chatId, `✅ Tasdiqlandi, ${u.first || "do'st"}!
-
-Endi saytga qayting: ism-familyangizni yozing va o'qishni boshlang.`, { text: 'Saytga qaytish', url: siteUrl(env) + '#/tg/' + token });
+  await tokSet(env, token, u);
+  const ex = await env.DB.prepare('SELECT login FROM users WHERE tg_id = ?').bind(String(from.id)).first().catch(() => null);
+  const msg = ex ? `✅ Tasdiqlandi, ${u.first || "do'st"}!\n\nPastdagi tugmani bosing — saytga avtomatik kirasiz.${ex.login ? `\nLoginingiz: ${ex.login}` : ''}`
+    : `✅ Tasdiqlandi, ${u.first || "do'st"}!\n\nPastdagi tugmani bosing, ism-familyangizni yozing va o'qishni boshlang.`;
+  await tgSend(env, chatId, msg, { text: '🚗 Saytga qaytish', url: siteUrl(env) + '#/tg/' + token });
 }
 
 /** Majburiy obuna: a'zo bo'lmagan kanal bo'lsa, to'siq xabarini yuboradi va false qaytaradi */
@@ -54,7 +63,7 @@ async function onSubCheck(env, q) {
   const mm = /^fsc:([A-Za-z0-9_-]{20,64})$/.exec(String((q && q.data) || ''));
   if (!mm || !q.from || !q.message || q.message.chat.type !== 'private') return;
   const token = mm[1], ans = (text, alert) => tgCall(env, 'answerCallbackQuery', { callback_query_id: q.id, text, show_alert: !!alert });
-  if (!(await env.AUTH.get('p:' + token))) { await ans("Bu havola eskirgan. Saytga qaytib «Telegram orqali davom etish» tugmasini qayta bosing.", true); return; }
+  if (!(await tokPending(env, token))) { await ans("Bu havola eskirgan. Saytga qaytib «Telegram orqali davom etish» tugmasini qayta bosing.", true); return; }
   if ((await missingChannels(env, q.from.id)).length) { await ans("Siz hali obuna bo'lmagansiz. Kanalga o'tib obuna bo'ling, keyin qayta bosing.", true); return; }
   await ans();
   await tgCall(env, 'deleteMessage', { chat_id: q.message.chat.id, message_id: q.message.message_id });
@@ -86,10 +95,22 @@ async function onUpdate(env, upd) {
     return;
   }
   if (arg && TOKEN_RE.test(arg)) {
-    const pending = await env.AUTH.get('p:' + arg);
+    const pending = await tokPending(env, arg);
     if (!pending) { await tgSend(env, m.chat.id, "Bu havola eskirgan yoki noto'g'ri. Iltimos, saytga qaytib «Telegram orqali davom etish» tugmasini qayta bosing."); return; }
     if (!(await subGate(env, m.chat.id, m.from.id, arg))) return;
     await confirmLogin(env, m.chat.id, m.from, arg);
+    return;
+  }
+  if (/^\/(kirish|login|parol)(@\w+)?$/i.test(text)) {     // bir martalik kirish havolasi (parol esdan chiqsa ham)
+    if (await over(env, 'rl:bk:' + m.from.id, 6, 3600)) { await tgSend(env, m.chat.id, "Juda ko'p so'rov. Birozdan keyin qayta urinib ko'ring."); return; }
+    const token = newToken(); await tokSet(env, token, null);
+    if (!(await subGate(env, m.chat.id, m.from.id, token))) return;
+    await confirmLogin(env, m.chat.id, m.from, token);
+    await tgSend(env, m.chat.id, "🔐 Havola 15 daqiqa amal qiladi va bir marta ishlaydi. Uni hech kimga bermang.\nKirgandan keyin Profil → «Login va parol» bo'limida yangi parol qo'yishingiz mumkin.");
+    return;
+  }
+  if (/^\/(yordam|help)(@\w+)?$/i.test(text) || (text && !/^\/start/.test(text))) {
+    await tgSend(env, m.chat.id, "Chorraha boti buyruqlari:\n\n/kirish — saytga bir martalik kirish havolasi (parol esdan chiqsa ham)\n/tolov — tarif sotib olish\n/raqam — telefon raqamni ulash\n/daily — har kuni 5 ta savol, /stop — o'chirish\n/yordam — shu ro'yxat", { text: '🚗 Chorraha', url: siteUrl(env) });
     return;
   }
   if (/^\/start/.test(text)) await tgCall(env, 'sendMessage', { chat_id: m.chat.id, text: "Salom! Men Chorraha botiman.\n\nRo'yxatdan o'tish uchun saytga kiring va «Telegram orqali davom etish» tugmasini bosing.\nTarif sotib olish: /tolov", reply_markup: { inline_keyboard: [[{ text: '🚗 Ilovani ochish', web_app: { url: siteUrl(env) } }], [{ text: '💳 Tarif sotib olish', callback_data: 'bp:m' }]] } });
@@ -476,7 +497,7 @@ export default {
         }
         const miss = await missingChannels(env, tu.id);
         if (miss.length) return json(env, { gate: true, text: subText(miss), channels: miss.map(c => ({ title: c.title || 'Kanal', url: c.url })) });
-        const token = newToken(); await env.AUTH.put('c:' + token, JSON.stringify({ id: tu.id, username: tu.username || '', first: tu.first_name || '', last: tu.last_name || '' }), { expirationTtl: TTL });
+        const token = newToken(); await tokSet(env, token, { id: tu.id, username: tu.username || '', first: tu.first_name || '', last: tu.last_name || '' });
         return json(env, { existing: false, token });
       }
       if (url.pathname === '/auth/login') {               // login + parol bilan kirish
@@ -493,9 +514,29 @@ export default {
         if (!LOGIN_RE.test(login)) return json(env, { error: "Login 4–24 belgi: lotin harflari, raqam, _ yoki ." }, 400);
         if (pw.length < 6 || pw.length > 64) return json(env, { error: "Parol kamida 6 belgi bo'lsin" }, 400);
         const taken = await env.DB.prepare('SELECT id FROM users WHERE login = ? AND id != ?').bind(login, u.id).first(); if (taken) return json(env, { error: 'Bu login band, boshqasini tanlang' }, 409);
-        if (u.pass && !(await checkPass(u.pass, String(b.old || '')))) return json(env, { error: "Eski parol noto'g'ri" }, 403);
+        if (u.pass && !(await checkPass(u.pass, String(b.old || '')))) {
+          /* eski parol esdan chiqqan bo'lsa: Telegram botga kelgan 6 xonali kod bilan ham almashtirsa bo'ladi */
+          const rc = b.code ? await tokConfirmed(env, 'rp' + u.id) : null;
+          if (!rc || !safeEq(String(b.code).replace(/\D/g, ''), JSON.parse(rc).code)) return json(env, { error: b.code ? "Kod noto'g'ri yoki eskirgan" : "Eski parol noto'g'ri" }, 403);
+          await tokDel(env, 'rp' + u.id);
+        }
         await env.DB.prepare('UPDATE users SET login = ?, pass = ? WHERE id = ?').bind(login, await hashPass(pw), u.id).run();
         return json(env, { ok: true, login });
+      }
+      if (url.pathname === '/auth/login-free') {          // login band emasligini darhol tekshirish
+        const login = String(b.login || '').trim().toLowerCase(), me = await sessionUser(env, req);
+        if (await over(env, 'rl:lf:' + (req.headers.get('cf-connecting-ip') || 'x'), 120, 600)) return tooMany(env);
+        if (!LOGIN_RE.test(login)) return json(env, { ok: false, error: "4–24 belgi: lotin harflari, raqam, _ yoki ." });
+        const t = await env.DB.prepare('SELECT id FROM users WHERE login = ?').bind(login).first();
+        return json(env, { ok: !t || (me && t.id === me.id), error: t && !(me && t.id === me.id) ? 'Bu login band' : '' });
+      }
+      if (url.pathname === '/auth/resetcode') {           // parolni tiklash: kod Telegram botga yuboriladi
+        const u = await sessionUser(env, req); if (!u) return json(env, { error: 'kirish kerak' }, 401);
+        if (await over(env, 'rl:rc:' + u.id, 5, 3600)) return tooMany(env);
+        const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+        await tokSet(env, 'rp' + u.id, { code });
+        await tgSend(env, u.tg_id, `🔐 Chorraha: parolni almashtirish kodi — ${code}\n\nKodni hech kimga bermang. 15 daqiqa amal qiladi.`);
+        return json(env, { sent: true });
       }
       if (url.pathname === '/auth/phone/start') {         // telefon raqamiga Telegram bot orqali kod yuborish
         const phone = normPhone(b.phone), ip = req.headers.get('cf-connecting-ip') || 'x'; if (!phone) return json(env, { error: "Raqamni to'g'ri yozing: +998 90 123 45 67" }, 400);
@@ -519,12 +560,12 @@ export default {
         await env.AUTH.delete('pc:' + phone);
         const u = await env.DB.prepare(`SELECT ${await userCols(env)} FROM users WHERE tg_id = ?`).bind(String(pc.tg.id)).first();
         if (u) { if (!u.phone) await env.DB.prepare('UPDATE users SET phone = ? WHERE id = ?').bind(phone, u.id).run(); return json(env, await loginResult(env, u)); }
-        const token = newToken(); await env.AUTH.put('c:' + token, JSON.stringify(Object.assign({}, pc.tg, { phone })), { expirationTtl: TTL });
+        const token = newToken(); await tokSet(env, token, Object.assign({}, pc.tg, { phone }));
         return json(env, { existing: false, token });
       }
       if (url.pathname === '/auth/complete') {
         const t = String(b.token || ''); if (!TOKEN_RE.test(t)) return json(env, { error: 'token xato' }, 400);
-        const c = await env.AUTH.get('c:' + t); if (!c) return json(env, { error: 'tasdiqlanmagan yoki eskirgan' }, 400);
+        const c = await tokConfirmed(env, t); if (!c) return json(env, { error: 'tasdiqlanmagan yoki eskirgan' }, 400);
         const tg = JSON.parse(c);
         let u = await env.DB.prepare(`SELECT ${await userCols(env)} FROM users WHERE tg_id = ?`).bind(String(tg.id)).first(), existing = !!u, promoRes = null;
         if (!u) {
@@ -542,7 +583,7 @@ export default {
             try { await markPromoSource(env, u.id, b.promo); } catch (e) { }   // bloger statistikasi: kim orqali kelgan
           }
         } else { await env.DB.prepare('UPDATE users SET last_seen = ? WHERE id = ?').bind(Date.now(), u.id).run(); }
-        await env.AUTH.delete('c:' + t); await env.AUTH.delete('p:' + t);
+        await tokDel(env, t);
         const st = existing ? await env.DB.prepare('SELECT json FROM state WHERE user_id = ?').bind(u.id).first() : null;
         return json(env, { session: await makeSession(env, u.id), user: pubUser(u, env), existing, promo: promoRes, state: st ? JSON.parse(st.json) : null });
       }
@@ -692,7 +733,7 @@ export default {
         if (!env.WEBHOOK_SECRET || !env.TELEGRAM_BOT_TOKEN) return json(env, { error: 'bot sozlanmagan' }, 400);
         const call = (m, body) => fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/${m}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(x => x.json()).catch(() => ({ ok: false }));
         const r = await call('setWebhook', { url: url.origin + '/telegram/webhook', secret_token: env.WEBHOOK_SECRET, allowed_updates: ['message', 'callback_query'] });
-        await call('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }, { command: 'admin', description: 'Boshqaruv paneli (adminlar uchun)' }] });
+        await call('setMyCommands', { commands: [{ command: 'start', description: 'Boshlash' }, { command: 'kirish', description: 'Saytga kirish havolasi' }, { command: 'tolov', description: 'Tarif sotib olish' }, { command: 'raqam', description: 'Telefon raqamni ulash' }, { command: 'daily', description: 'Kunlik 5 ta savol' }, { command: 'yordam', description: 'Yordam' }, { command: 'admin', description: 'Boshqaruv paneli (adminlar uchun)' }] });
         const profile = await applyBotProfile(env);
         return json(env, { ok: !!r.ok, telegram: r, profile });
       }
@@ -742,13 +783,13 @@ export default {
       }
       if (url.pathname === '/auth/start') {
         if (await over(env, 'rl:as:' + (req.headers.get('cf-connecting-ip') || 'x'), 120, 600)) return tooMany(env);   // KV yozuvlarini to'ldirib yuborishdan himoya
-        const token = newToken(); await env.AUTH.put('p:' + token, '1', { expirationTtl: TTL });
+        const token = newToken(); await tokSet(env, token, null);
         return json(env, { token, link: `https://t.me/${String(env.BOT_USERNAME || '').replace(/^@/, '')}?start=${token}` });
       }
       if (url.pathname === '/auth/check') {
         const t = String(b.token || ''); if (!TOKEN_RE.test(t)) return json(env, { ok: false });
-        const c = await env.AUTH.get('c:' + t); if (!c) return json(env, { ok: false, pending: !!(await env.AUTH.get('p:' + t)) });
-        if (b.consume) { await env.AUTH.delete('c:' + t); await env.AUTH.delete('p:' + t); }
+        const c = await tokConfirmed(env, t); if (!c) return json(env, { ok: false, pending: await tokPending(env, t) });
+        if (b.consume) await tokDel(env, t);
         const tgc = JSON.parse(c), ex = await env.DB.prepare('SELECT id FROM users WHERE tg_id = ?').bind(String(tgc.id)).first();
         return json(env, { ok: true, tg: tgc, exists: !!ex });
       }
