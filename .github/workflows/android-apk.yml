@@ -70,12 +70,23 @@ jobs:
             -Pandroid.injected.signing.key.password="$KS_KEYPASS"
           rm -f "$RUNNER_TEMP/upload.jks"
           cp app/build/outputs/bundle/release/app-release.aab ../../chorraha-release.aab
+          # imzolangan APK ham (Play Market'dan tashqari tarqatish uchun)
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          ./gradlew assembleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/upload.jks" \
+            -Pandroid.injected.signing.store.password="$KS_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEYPASS"
+          rm -f "$RUNNER_TEMP/upload.jks"
+          cp app/build/outputs/apk/release/app-release.apk ../../chorraha-release.apk
           echo "ok=true" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.aab.outputs.ok == 'true'
         with:
           name: chorraha-play-aab
-          path: chorraha-release.aab
+          path: |
+            chorraha-release.aab
+            chorraha-release.apk
           retention-days: 30
       - name: APK nomi
         run: cp app/android/app/build/outputs/apk/debug/app-debug.apk chorraha.apk && ls -la chorraha.apk
@@ -90,4 +101,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-latest --yes --cleanup-tag || true
-          gh release create apk-latest chorraha.apk --title "Chorraha APK (sinov)" --notes "Sinov uchun debug APK. Telefonda yuklab oching va o'rnating." --prerelease
+          F="chorraha.apk"; [ -f chorraha-release.apk ] && F="$F chorraha-release.apk chorraha-release.aab"
+          gh release create apk-latest $F --title "Chorraha — Android" --notes "chorraha-release.apk — imzolangan, telefonga o'rnatish uchun. chorraha-release.aab — Play Market'ga yuklash uchun. chorraha.apk — sinov (debug)." --prerelease

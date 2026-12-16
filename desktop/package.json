@@ -1,0 +1,20 @@
+{
+  "name": "chorraha-desktop",
+  "productName": "Chorraha",
+  "version": "1.0.0",
+  "description": "Chorraha — prava imtihoniga tayyorgarlik (Windows ilovasi)",
+  "author": "Zafar Mamatqulov",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "start": "electron .", "dist": "electron-builder --win nsis portable --publish never" },
+  "devDependencies": { "electron": "^33.2.0", "electron-builder": "^25.1.8" },
+  "build": {
+    "appId": "uz.chorrahaa.desktop",
+    "productName": "Chorraha",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "offline.html", "build/icon.png"],
+    "win": { "icon": "build/icon.ico", "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Chorraha", "artifactName": "Chorraha-Setup-${version}.exe" },
+    "portable": { "artifactName": "Chorraha-Portable-${version}.exe" }
+  }
+}

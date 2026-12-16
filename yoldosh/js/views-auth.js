@@ -42,9 +42,9 @@
             const r = await fetch(API() + '/auth/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
             j = await r.json(); if (j && j.ok) break;
           } catch (e) { j = null; }
-          if (Date.now() - t0 > 80000 || !document.body.contains(box)) throw new Error('yoq');
+          if (Date.now() - t0 > 120000 || !document.body.contains(box)) throw new Error('yoq');
           if (msg && n === 2) msg.textContent = "Telegramda Start tugmasini bosganingizga ishonch hosil qiling. Tasdiqlash kutilmoqda…";
-          await new Promise(res => setTimeout(res, 2000));
+          await new Promise(res => setTimeout(res, 1500));
           if (location.hash !== '#/tg/' + token) return;        // foydalanuvchi boshqa sahifaga o'tib ketdi
         }
         const c = loadCtx(), tg = j.tg, g = c.code ? (Store.groupByCode(c.code) || (c.groupName ? { name: c.groupName } : null)) : null;
@@ -129,9 +129,9 @@
       } catch (e) { toast("Tasdiqlash eskirgan yoki xato. Qaytadan urinib ko'ring"); location.hash = '#/register'; return; }
       Cloud.setToken(j.session); Cloud.isAdmin = !!(j.user && j.user.admin);
       if (j.existing) { // qayta kirish: serverdagi natijalar tiklanadi
-        Object.assign(Store.s, j.state || {}, { role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region }); Store.save(); closeModal(); toast('Xush kelibsiz, ' + j.user.first + '!'); location.hash = '#/app'; return;
+        Object.assign(Store.s, j.state || {}, { role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region, login: j.user.login || '', hasPass: j.user.has_pass ? 1 : 0 }); Store.save(); closeModal(); toast('Xush kelibsiz, ' + j.user.first + '!'); location.hash = '#/app'; if (V.offerPass) V.offerPass(); return;
       }
-      finish(el.dataset.tg, j);
+      finish(el.dataset.tg, j); Store.s.hasPass = 0; Store.save(); if (V.offerPass) V.offerPass();
     },
     async 'grp-join'() {
       const inv = parseInvite($('gj-c').value); if (!inv.code) { toast("Guruh havolasi yoki kodini to'g'ri kiriting"); return; }
@@ -145,11 +145,16 @@
         let j; try { const r = await fetch(API() + '/auth/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); if (!r.ok) throw 0; j = await r.json(); } catch (e) { toast("Server bilan aloqa yo'q. Birozdan so'ng qayta urining"); return; }
         modal(`<h3>Telegramda Start bosing</h3><p class="mute">Telegram ochildi. Botimizda <b>Start</b> tugmasini bosing, keyin saytga qaytasiz. Ochilmagan bo'lsa pastdagi tugmani bosing.</p><div class="ai-acts"><a class="btn primary" href="${esc(j.link)}" target="_blank" rel="noopener">${ico('send')} Telegramni ochish</a><button class="btn soft" data-act="close">Bekor qilish</button></div><p class="mute" style="font-size:13px;margin-top:10px">Tasdiqlash kutilmoqda…</p>`);
         window.open(j.link, '_blank', 'noopener');
-        clearInterval(pollT); let n = 0;
-        pollT = setInterval(async () => {
-          if (++n > 450) { clearInterval(pollT); return; }
-          try { const r = await fetch(API() + '/auth/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: j.token }) }); const k = await r.json(); if (k.ok) { clearInterval(pollT); closeModal(); location.hash = '#/tg/' + j.token; } } catch (e) { }
-        }, 2000);
+        /* Telegramdan qaytishi bilan darhol tekshiramiz (sahifaga qaytganda ham), keyin har 1,5 soniyada */
+        clearInterval(pollT); let n = 0, busy = false, done = false;
+        const chk = async () => {
+          if (busy || done) return; busy = true;
+          try { const r = await fetch(API() + '/auth/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: j.token }) }); const k = await r.json(); if (k.ok && !done) { done = true; clearInterval(pollT); document.removeEventListener('visibilitychange', onVis); removeEventListener('focus', onVis); closeModal(); location.hash = '#/tg/' + j.token; } } catch (e) { }
+          busy = false;
+        };
+        const onVis = () => { if (document.visibilityState === 'visible') chk(); };
+        document.addEventListener('visibilitychange', onVis); addEventListener('focus', onVis);
+        pollT = setInterval(() => { if (++n > 600) { clearInterval(pollT); return; } chk(); }, 1500);
         return;
       }
       const first = $('rf').value.trim(), last = $('rl').value.trim(), inv = parseInvite($('rc').value), code = inv.code;
