@@ -2,7 +2,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'claude/android-apk', 'feat/kirish-ilovalar']
+    branches: [main, 'claude/android-apk']
     paths: ['app/**', '.github/workflows/android-apk.yml', 'yoldosh/img/icon-512.png']
 permissions:
   contents: write
