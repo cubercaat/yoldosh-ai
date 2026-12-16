@@ -19,6 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Google uchun sahifalar (SEO)
+        run: node seo/build.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: yoldosh
