@@ -26,7 +26,7 @@
       <p class="mute">Texnik ishlar olib borilmoqda — 3D simulyator va avtodrom tez orada qaytadi. Shu vaqtda testlar va sinov imtihonida tayyorlanishingiz mumkin.</p>
       <div class="ai-acts" style="justify-content:center"><a class="btn primary lg" href="#/app/tests">Testlarga o'tish</a><a class="btn soft" href="#/app">Bosh sahifa</a></div></div>`) });
   /* Yangi 3D avtodrom (yoldosh/avtodrom/) ishlaydi; Toshkent simulyatori hali texnik ishlarda. */
-  const AVT = 'avtodrom/?v=20261216b';
+  const AVT = 'avtodrom/?v=20261216c';
   const avtCard = `<a class="card d3-hero" href="${AVT}"><div class="d3-hi"><span class="chip ok">YANGI</span><h2>Avtodrom 3D</h2>
       <p>Haqiqiy amaliy imtihon maydoni: 12 ta mashq — kamar, start, to'xtash chizig'i, estakada, 90° burilish, ilon izi, svetofor, boksga kirish, temir yo'l, tezlanish, avariya va parallel to'xtash. 32 ta jarima qoidasi, ball va o'tdi / o'tmadi natijasi.</p>
       <div class="d3-meta"><span class="chip ok">Bepul · cheksiz</span><span class="chip">B va CD toifa</span><span class="chip">6 ta mashina</span></div></div>
