@@ -21,6 +21,16 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Google uchun sahifalar (SEO)
         run: node seo/build.mjs
+      - name: Toshkent shahar tayllari (city-data release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p yoldosh/city/tiles
+          if gh release download city-data -p city-tiles.tar.gz -D /tmp 2>/dev/null; then
+            tar -xzf /tmp/city-tiles.tar.gz -C yoldosh/city/tiles && echo "tayllar: $(ls yoldosh/city/tiles | wc -l)"
+          else
+            echo "city-data release hali yo'q — shahar tayllarisiz chiqariladi"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: yoldosh

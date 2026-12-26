@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06080C">
+<title>Toshkent 3D — Chorraha</title>
+<link rel="icon" href="../img/icon-48.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#06080C; --card:rgba(17,23,34,.86); --line:rgba(237,241,247,.12); --tx:#EDF1F7; --mute:#8D97AA; --acc:#5B8CFF; --ok:#34D399; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--bg); font-family:Manrope,system-ui,sans-serif; color:var(--tx); }
+  canvas { display:block; width:100vw; height:100vh; touch-action:none; }
+  .bar { position:fixed; left:max(10px,env(safe-area-inset-left)); right:max(10px,env(safe-area-inset-right)); top:max(10px,env(safe-area-inset-top)); display:flex; gap:8px; align-items:center; pointer-events:none; }
+  .bar > * { pointer-events:auto; }
+  .chip { display:flex; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:var(--card); border:1px solid var(--line); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); font-weight:700; font-size:13px; }
+  a.chip { color:var(--tx); text-decoration:none; }
+  .logo { width:26px; height:26px; border-radius:8px; background:linear-gradient(135deg,#5B8CFF,#34D399); display:grid; place-items:center; color:#06080C; font-weight:900; font-size:13px; }
+  .grow { flex:1; min-width:0; }
+  #road { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:46vw; }
+  #road:empty { display:none; }
+  .places { position:fixed; left:max(10px,env(safe-area-inset-left)); bottom:max(10px,env(safe-area-inset-bottom)); display:flex; gap:6px; flex-wrap:wrap; max-width:70vw; }
+  .places button, .ctl button { font:inherit; color:var(--tx); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 11px; font-size:12.5px; font-weight:700; cursor:pointer; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .places button:active, .ctl button:active { transform:scale(.96); }
+  .ctl { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom)); display:flex; gap:6px; }
+  .ctl button { width:42px; height:42px; padding:0; font-size:17px; }
+  .info { position:fixed; right:max(10px,env(safe-area-inset-right)); top:62px; font-size:11px; color:var(--mute); text-align:right; line-height:1.5; pointer-events:none; text-shadow:0 1px 2px rgba(255,255,255,.6); }
+  .info b { color:#1d2533; }
+  .osm { position:fixed; left:50%; transform:translateX(-50%); bottom:2px; font-size:10px; color:#2b3340; opacity:.75; }
+  .osm a { color:inherit; }
+  #err { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); text-align:center; padding:24px; }
+  #err[hidden] { display:none; }
+  .help { position:fixed; left:50%; top:58px; transform:translateX(-50%); font-size:12px; font-weight:700; padding:7px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--mute); transition:opacity .6s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="bar">
+  <a class="chip" href="../#/app/drive"><span class="logo">C</span>Chorraha</a>
+  <div class="chip"><b>Toshkent 3D</b><span style="color:var(--mute)">1:1</span></div>
+  <div class="grow"></div>
+  <div class="chip" id="road"></div>
+</div>
+<div class="info"><b id="st"></b><br><span id="total"></span></div>
+<div class="help" id="help">Suring — siljitish · ikki barmoq / g'ildirak — yaqinlashtirish · ↺ ↻ — burish</div>
+<div class="places" id="places"></div>
+<div class="ctl"><button id="rotL" title="Chapga burish">↺</button><button id="tilt" title="Qiyalik">◩</button><button id="rotR" title="O'ngga burish">↻</button></div>
+<div class="osm">Xarita: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> mualliflari</div>
+<div id="err" hidden><div><h2>Shahar xaritasi hali yuklanmagan</h2><p style="color:var(--mute)">Birozdan so'ng qayta urinib ko'ring.</p><a class="chip" href="../#/app/drive" style="display:inline-flex">Orqaga</a></div></div>
+<span id="place" hidden></span>
+<script type="module" src="./js/city.js"></script>
+<script>setTimeout(()=>{const h=document.getElementById('help');if(h)h.style.opacity=0},6000)</script>
+</body>
+</html>

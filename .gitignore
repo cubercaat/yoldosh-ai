@@ -19,3 +19,6 @@ yoldosh/server/.wrangler/
 /yoldosh/sitemap.xml
 /yoldosh/robots.txt
 /yoldosh/css/seo.css
+
+# shahar tayllari CI da release dan olinadi
+/yoldosh/city/tiles/
