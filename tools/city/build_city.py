@@ -77,6 +77,36 @@ WATERWAYS = {'river': 1, 'canal': 2, 'stream': 3, 'ditch': 4, 'drain': 4}
 RAILWAYS = {'rail': 1, 'tram': 2, 'subway': 3, 'light_rail': 2, 'narrow_gauge': 1}
 
 
+CSS = {
+    'white': 0xffffff, 'whitesmoke': 0xf5f5f5, 'ivory': 0xfffff0, 'beige': 0xf5f5dc, 'linen': 0xfaf0e6, 'wheat': 0xf5deb3,
+    'cream': 0xf3e9c6, 'tan': 0xd2b48c, 'khaki': 0xf0e68c, 'yellow': 0xf2d25b, 'gold': 0xe8c04a, 'orange': 0xe8913a,
+    'brown': 0x8b5a3c, 'sienna': 0xa0522d, 'chocolate': 0xb06a32, 'maroon': 0x7a2e2e, 'red': 0xb8423a, 'darkred': 0x8b1e1e,
+    'pink': 0xe8b4b8, 'salmon': 0xe39a84, 'coral': 0xe07a5f, 'grey': 0x9a9a9a, 'gray': 0x9a9a9a, 'lightgrey': 0xcfcfcf,
+    'lightgray': 0xcfcfcf, 'silver': 0xc0c0c0, 'darkgrey': 0x6e6e6e, 'darkgray': 0x6e6e6e, 'dimgray': 0x6a6a6a,
+    'black': 0x2a2a2a, 'blue': 0x4a78b8, 'lightblue': 0xa9c8e8, 'skyblue': 0x8cc3e8, 'navy': 0x2c3e6b, 'teal': 0x3b8a8a,
+    'turquoise': 0x4fc1b8, 'cyan': 0x7fd0d8, 'green': 0x5a9a5a, 'darkgreen': 0x2f6b3a, 'lightgreen': 0xa8d8a0, 'olive': 0x8a8a3a,
+    'purple': 0x7a4f8a, 'violet': 0xa07ac0, 'peru': 0xcd853f, 'burlywood': 0xdeb887, 'sandybrown': 0xf4a460, 'bisque': 0xffe4c4,
+}
+MATERIALS = {'concrete': 1, 'panel': 1, 'reinforced_concrete': 1, 'brick': 2, 'glass': 3, 'mirror': 3, 'metal': 4, 'steel': 4,
+             'plaster': 5, 'stucco': 5, 'wood': 6, 'stone': 7, 'marble': 7, 'granite': 7, 'tiles': 8, 'cement_block': 1}
+ROOF_SHAPES = {'flat': 0, 'gabled': 1, 'hipped': 2, 'pyramidal': 3, 'dome': 4, 'onion': 5, 'skillion': 6, 'half-hipped': 2, 'round': 4}
+
+
+def colour(v):
+    if not v:
+        return None
+    v = v.strip().lower().split(';')[0]
+    if v.startswith('#'):
+        h = v[1:]
+        if len(h) == 3:
+            h = ''.join(c * 2 for c in h)
+        try:
+            return int(h[:6], 16)
+        except ValueError:
+            return None
+    return CSS.get(v.replace(' ', '').replace('_', ''))
+
+
 def num(v, default=0.0):
     if not v:
         return default
@@ -246,7 +276,17 @@ class Builder(osmium.SimpleHandler):
                 if kind == 10 and not minh:
                     minh = max(0.0, h - 0.6)
                 h = max(2.5, min(h, 400.0))
-                self.tiles[tl]['buildings'].append((kind, h, minh, self.names.get(t), ring, holes))
+                wc = colour(t.get('building:colour') or t.get('colour'))
+                rc = colour(t.get('roof:colour'))
+                mat = MATERIALS.get((t.get('building:material') or t.get('building:facade:material') or '').lower(), 0)
+                rs = ROOF_SHAPES.get((t.get('roof:shape') or '').lower(), 0)
+                lvn = int(lv) if lv else 0
+                if wc is not None: self.stats['wall_colour'] += 1
+                if rc is not None: self.stats['roof_colour'] += 1
+                if mat: self.stats['material'] += 1
+                if rs: self.stats['roof_shape'] += 1
+                if lvn: self.stats['levels'] += 1
+                self.tiles[tl]['buildings'].append((kind, h, minh, self.names.get(t), ring, holes, wc, rc, mat, rs, lvn))
                 self.stats['buildings'] += 1
             else:
                 self.tiles[tl]['areas'].append((akind, ring, holes))
@@ -268,13 +308,16 @@ def write_tile(path, key, d):
     ix, iz = key
     cx, cz = (ix + 0.5) * TILE, (iz + 0.5) * TILE
     b = bytearray(b'TKT1')
-    b += struct.pack('<Hii', 1, ix, iz)
+    b += struct.pack('<Hii', 2, ix, iz)
     b += struct.pack('<IIIII', len(d['roads']), len(d['buildings']), len(d['areas']), len(d['points']), len(d['lines']))
     for code, flags, oneway, lanes, maxspeed, layer, name, pts in d['roads']:
         b += struct.pack('<BBbBBbH', code, flags, oneway, lanes, maxspeed, layer, name)
         pack_pts(b, pts, cx, cz)
-    for kind, h, minh, name, ring, holes in d['buildings']:
+    for kind, h, minh, name, ring, holes, wc, rc, mat, rs, lvn in d['buildings']:
         b += struct.pack('<BHHHB', kind, int(min(h * 10, 65535)), int(min(minh * 10, 65535)), name, len(holes))
+        fl = (1 if wc is not None else 0) | (2 if rc is not None else 0)
+        w_, r_ = wc or 0, rc or 0
+        b += struct.pack('<BBBBBBBBBB', fl, (w_ >> 16) & 255, (w_ >> 8) & 255, w_ & 255, (r_ >> 16) & 255, (r_ >> 8) & 255, r_ & 255, mat, rs, min(lvn, 255))
         pack_pts(b, ring, cx, cz)
         for hl in holes:
             pack_pts(b, hl, cx, cz)
