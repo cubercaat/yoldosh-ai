@@ -33,7 +33,7 @@
       <span class="d3-go"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></a>`;
   V.drive = () => ({ html: shell('drive', `<div class="page-h"><div><h1>Simulyator</h1><p class="mute">Amaliy imtihonga 3D avtodromda tayyorlaning — telefonda ham, kompyuterda ham.</p></div></div>
       ${avtCard}
-      <div class="card mt" style="padding:16px 18px"><b>🏙 Toshkent shahri simulyatori</b><p class="mute" style="margin:6px 0 0">Texnik ishlar olib borilmoqda — tez orada qaytadi.</p></div>`) });
+      <a class="card mt" href="city/" style="display:block;padding:16px 18px;color:inherit;text-decoration:none"><b>🏙 Toshkent 3D xaritasi</b> <span class="chip">SINOV</span><p class="mute" style="margin:6px 0 0">Butun Toshkent 1:1 — 346 mingdan ortiq bino, ko'chalar, svetoforlar. Hozircha ko'rish rejimi; shahar bo'ylab qoida bilan haydash tez orada.</p></a>`) });
   V.drivePlay = () => ({ redirect: '#/app/drive' });
   V.autodrom = off('drive'); V.adPlay = off('drive');
   document.addEventListener('click', (e) => {
