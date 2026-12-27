@@ -41,6 +41,12 @@ export function decodeTile(bytes) {
   for (let i = 0; i < nB; i++) {
     const b = { kind: dv.getUint8(o), h: dv.getUint16(o + 1, true) / 10, minh: dv.getUint16(o + 3, true) / 10, name: dv.getUint16(o + 5, true) };
     const nh = dv.getUint8(o + 7); o += 8;
+    if (version >= 2) {
+      const fl = dv.getUint8(o);
+      b.wall = fl & 1 ? (dv.getUint8(o + 1) << 16) | (dv.getUint8(o + 2) << 8) | dv.getUint8(o + 3) : -1;
+      b.roof = fl & 2 ? (dv.getUint8(o + 4) << 16) | (dv.getUint8(o + 5) << 8) | dv.getUint8(o + 6) : -1;
+      b.mat = dv.getUint8(o + 7); b.roofShape = dv.getUint8(o + 8); b.levels = dv.getUint8(o + 9); o += 10;
+    } else { b.wall = -1; b.roof = -1; b.mat = 0; b.roofShape = 0; b.levels = 0; }
     b.ring = pts(); b.holes = [];
     for (let k = 0; k < nh; k++) b.holes.push(pts());
     buildings.push(b);

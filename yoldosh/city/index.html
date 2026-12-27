@@ -27,10 +27,48 @@
   .places button:active, .ctl button:active { transform:scale(.96); }
   .ctl { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:max(10px,env(safe-area-inset-bottom)); display:flex; gap:6px; }
   .ctl button { width:42px; height:42px; padding:0; font-size:17px; }
-  .info { position:fixed; right:max(10px,env(safe-area-inset-right)); top:62px; font-size:11px; color:var(--mute); text-align:right; line-height:1.5; pointer-events:none; text-shadow:0 1px 2px rgba(255,255,255,.6); }
+  .info { position:fixed; right:max(10px,env(safe-area-inset-right)); top:calc(env(safe-area-inset-top) + 62px); font-size:11px; color:var(--mute); text-align:right; line-height:1.5; pointer-events:none; text-shadow:0 1px 2px rgba(255,255,255,.6); }
   .info b { color:#1d2533; }
   .osm { position:fixed; left:50%; transform:translateX(-50%); bottom:2px; font-size:10px; color:#2b3340; opacity:.75; }
   .osm a { color:inherit; }
+  @media (max-width:700px){ #total{display:none} .bar .chip span[style]{display:none} #road{max-width:40vw} .help{top:calc(env(safe-area-inset-top) + 100px); white-space:normal; width:86vw; text-align:center} }
+  .go { position:fixed; right:max(10px,env(safe-area-inset-right)); bottom:calc(max(10px,env(safe-area-inset-bottom)) + 52px); font:inherit; font-size:15px; font-weight:800; color:#06080C; background:linear-gradient(135deg,#5B8CFF,#34D399); border:0; border-radius:16px; padding:12px 18px; box-shadow:0 10px 26px -10px rgba(91,140,255,.9); cursor:pointer; }
+  body.driving .places, body.driving .ctl, body.driving .go, body.driving .info, body.driving .help, body.driving #road { display:none !important; }
+  #drive[hidden] { display:none; }
+  .dtop { position:fixed; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 10px); display:flex; gap:8px; align-items:center; }
+  .dchip { display:flex; align-items:center; gap:8px; padding:7px 12px; border-radius:14px; background:var(--card); border:1px solid var(--line); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); font-weight:800; font-size:13px; max-width:52vw; }
+  #street { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fines.pulse { border-color:#FF5C70; background:rgba(127,29,29,.9); }
+  .exit { position:fixed; right:max(10px,env(safe-area-inset-right)); top:calc(env(safe-area-inset-top) + 10px); font:inherit; font-weight:800; font-size:13px; color:var(--tx); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 12px; cursor:pointer; }
+  .dash { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(max(12px,env(safe-area-inset-bottom)) + 6px); display:flex; align-items:center; gap:10px; pointer-events:none; }
+  .spd { min-width:96px; text-align:center; padding:8px 14px; border-radius:18px; background:var(--card); border:1px solid var(--line); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .spd b { display:block; font-size:30px; line-height:1; font-variant-numeric:tabular-nums; }
+  .spd small { font-size:11px; color:var(--mute); font-weight:700; }
+  .lim { width:56px; height:56px; border-radius:50%; background:#fff; border:6px solid #e5484d; color:#111; display:grid; place-items:center; font-weight:900; font-size:19px; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  .sig { display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 7px; border-radius:12px; background:#15191f; border:1px solid var(--line); }
+  .sig i { width:13px; height:13px; border-radius:50%; background:#30353d; }
+  .sig b { font-size:10px; color:var(--mute); margin-top:2px; }
+  .sig.r i:nth-child(1){background:#ff3b30;box-shadow:0 0 10px #ff3b30} .sig.y i:nth-child(2){background:#ffc21a;box-shadow:0 0 10px #ffc21a} .sig.g i:nth-child(3){background:#2fe06b;box-shadow:0 0 10px #2fe06b}
+  .sig.off { opacity:.35 }
+  .pads { position:fixed; inset:auto 0 0 0; bottom:max(12px,env(safe-area-inset-bottom)); display:flex; justify-content:space-between; padding:0 max(12px,env(safe-area-inset-left)); pointer-events:none; }
+  .pads > div { display:flex; gap:10px; pointer-events:auto; }
+  .pad { width:74px; height:74px; border-radius:20px; background:rgba(17,23,34,.72); border:1px solid var(--line); color:var(--tx); font-size:26px; font-weight:900; display:grid; place-items:center; user-select:none; -webkit-user-select:none; touch-action:none; backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .pad.on { background:rgba(91,140,255,.55); }
+  #bGas { height:110px; background:rgba(52,211,153,.32); } #bBrake { height:84px; align-self:flex-end; background:rgba(255,92,112,.30); }
+  @media (pointer:fine){ .pads{display:none} }
+  .toast { position:fixed; left:50%; top:calc(env(safe-area-inset-top) + 62px); transform:translate(-50%,-10px); opacity:0; transition:.25s; padding:10px 14px; border-radius:14px; background:rgba(6,40,30,.9); border:1px solid rgba(52,211,153,.5); font-weight:800; font-size:13.5px; max-width:90vw; text-align:center; pointer-events:none; }
+  .toast.bad { background:rgba(127,29,29,.92); border-color:#ef4444; }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  .carpick { position:fixed; right:max(10px,env(safe-area-inset-right)); top:calc(env(safe-area-inset-top) + 52px); font:inherit; font-weight:800; font-size:13px; color:var(--tx); background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 12px; cursor:pointer; }
+  .camchip { position:fixed; left:50%; transform:translateX(-50%); top:calc(env(safe-area-inset-top) + 52px); border-color:rgba(255,92,112,.55); }
+  .camchip b { color:#ffb4bd; } #camAhead[hidden] { display:none; }
+  @media (max-width:700px){ body.driving .bar{display:none} .dtop{left:max(10px,env(safe-area-inset-left)); transform:none; max-width:calc(100vw - 120px); flex-wrap:wrap} .camchip{top:calc(env(safe-area-inset-top) + 96px)} }
+  @media (pointer:coarse){ .dash{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 124px)} .lim{width:48px;height:48px;font-size:16px;border-width:5px} .spd b{font-size:26px} }
+  .flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; }
+  .flash.on { animation:fl .5s ease-out; }
+  @keyframes fl { 0%{opacity:.85} 100%{opacity:0} }
+  .keys { position:fixed; left:max(10px,env(safe-area-inset-left)); bottom:max(10px,env(safe-area-inset-bottom)); font-size:11.5px; color:var(--mute); background:var(--card); border:1px solid var(--line); border-radius:12px; padding:7px 10px; font-weight:700; }
+  @media (pointer:coarse){ .keys{display:none} }
   #err { position:fixed; inset:0; display:grid; place-items:center; background:var(--bg); text-align:center; padding:24px; }
   #err[hidden] { display:none; }
   .help { position:fixed; left:50%; top:58px; transform:translateX(-50%); font-size:12px; font-weight:700; padding:7px 12px; border-radius:12px; background:var(--card); border:1px solid var(--line); color:var(--mute); transition:opacity .6s; }
@@ -48,9 +86,22 @@
 <div class="help" id="help">Suring — siljitish · ikki barmoq / g'ildirak — yaqinlashtirish · ↺ ↻ — burish</div>
 <div class="places" id="places"></div>
 <div class="ctl"><button id="rotL" title="Chapga burish">↺</button><button id="tilt" title="Qiyalik">◩</button><button id="rotR" title="O'ngga burish">↻</button></div>
+<button class="go" id="goDrive">🚗 Haydash</button>
+<div id="drive" hidden>
+  <div class="dtop"><div class="dchip" id="street">—</div><div class="dchip fines"><span>⚠</span><span id="fines">0 · 0 ball</span></div></div>
+  <button class="exit" id="exitDrive">✕ Chiqish</button>
+  <button class="carpick" id="carPick">🚘 Cobalt</button>
+  <div class="dchip camchip" id="camAhead" hidden>📷 Radar <b>—</b></div>
+  <div class="dash"><div class="lim" id="lim">70</div><div class="spd"><b id="spd">0</b><small>km/soat</small></div><div class="sig off" id="sig"><i></i><i></i><i></i><b>—</b></div></div>
+  <div class="pads"><div><div class="pad" id="bLeft">◀</div><div class="pad" id="bRight">▶</div></div><div><div class="pad" id="bBrake">■</div><div class="pad" id="bGas">▲</div></div></div>
+  <div class="keys">W/↑ gaz · S/↓ tormoz · A D rul · Esc chiqish</div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="flash" id="flash"></div>
 <div class="osm">Xarita: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> mualliflari</div>
 <div id="err" hidden><div><h2>Shahar xaritasi hali yuklanmagan</h2><p style="color:var(--mute)">Birozdan so'ng qayta urinib ko'ring.</p><a class="chip" href="../#/app/drive" style="display:inline-flex">Orqaga</a></div></div>
 <span id="place" hidden></span>
+<script type="importmap">{ "imports": { "three": "../avtodrom3d/three.module.min.js" } }</script>
 <script type="module" src="./js/city.js"></script>
 <script>setTimeout(()=>{const h=document.getElementById('help');if(h)h.style.opacity=0},6000)</script>
 </body>
