@@ -36,7 +36,7 @@ scene.add(new THREE.HemisphereLight('#eaf3ff', '#5b5a4f', 1.6));
 const sun = new THREE.DirectionalLight('#fff3df', 2.2);
 sun.position.set(-0.5, 1, 0.35).multiplyScalar(1000);
 scene.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#c9c2b0' }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ color: '#c7c9b0' }));
 ground.rotation.x = -Math.PI / 2; ground.scale.set(RADIUS * 3, RADIUS * 3, 1); ground.position.y = -0.05;
 scene.add(ground);
 
@@ -46,8 +46,10 @@ const matRoad = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.
 const matMark = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const matPole = new THREE.MeshLambertMaterial({ color: '#3a3f47' });
 const matTree = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
-const TREE_COL = ['#4d7a35', '#5b8a3c', '#43702f', '#6a9447', '#557f3a'].map((c) => new THREE.Color(c));
+const TREE_COL = ['#5d8f40', '#6c9c48', '#527f38', '#7aa652', '#63903f'].map((c) => new THREE.Color(c));
 const matTrunk = new THREE.MeshLambertMaterial({ color: '#6b4f35' });
+const matLampHead = new THREE.MeshLambertMaterial({ color: '#6a717a' });
+const _up = new THREE.Vector3(0, 1, 0);
 const matLight = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
 // ---------- geometriya yig'uvchi ----------
@@ -100,6 +102,14 @@ function facadeTex(style) {
   } else if (style === 3) { // ombor / zavod: yaxlit devor, yuqorida tasma deraza
     g.fillStyle = '#f0f0f0'; for (let x = 0; x < S; x += 16) g.fillRect(x, 0, 2, S);
     glass(0, 14, S, 22, '#4a5866', '#6c7f90'); g.fillStyle = '#e2e2e2'; for (let x = 0; x < S; x += 32) g.fillRect(x, 14, 3, 22);
+  } else if (style === 5) { // Chilonzor 9 qavatlisi: yaxlit lodjiya tasmasi, tepada keng deraza
+    glass(10, 16, 108, 50); g.fillStyle = '#f4f4f4'; g.fillRect(62, 16, 4, 50); g.fillRect(36, 16, 3, 50); g.fillRect(89, 16, 3, 50);
+    g.fillStyle = '#dcdcdc'; g.fillRect(0, 72, S, 40); g.fillStyle = '#cbcbcb'; for (let x = 0; x < S; x += 6) g.fillRect(x, 76, 2, 32);
+    g.fillStyle = '#efefef'; g.fillRect(0, 70, S, 4); g.fillRect(0, 110, S, 4);
+  } else if (style === 6) { // yangi turar-joy: baland deraza, to'q rom, oynali balkon
+    g.fillStyle = '#6b5a4a'; g.fillRect(30, 14, 68, 92);
+    glass(34, 18, 60, 84, '#2e3b48', '#6a8197'); g.fillStyle = '#6b5a4a'; g.fillRect(62, 18, 4, 84); g.fillRect(34, 60, 60, 3);
+    g.fillStyle = 'rgba(190,215,230,.55)'; g.fillRect(26, 84, 76, 22); g.fillStyle = '#e8e8e8'; g.fillRect(26, 82, 76, 3);
   } else { // oddiy devor
     g.fillStyle = '#f3f3f3'; g.fillRect(0, S - 6, S, 6);
   }
@@ -108,18 +118,24 @@ function facadeTex(style) {
   t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.generateMipmaps = true;
   return t;
 }
-const matWalls = [0, 1, 2, 3, 4].map((st) => new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTex(st), side: THREE.DoubleSide }));
+const matWalls = [0, 1, 2, 3, 4, 5, 6].map((st) => new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTex(st), side: THREE.DoubleSide }));
 const matRoof = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
 const hx = (h) => (typeof h === 'number' ? new THREE.Color().setHex(h, THREE.SRGBColorSpace) : new THREE.Color(h));
 const PAL = [
-  ['#ebe4d6', '#f1e9d6', '#e0d8ca', '#e8dece', '#dcdedb', '#f2ecdc', '#e6d2b6', '#dccdae', '#e9e0cf', '#d9d4ca'],   // panel
-  ['#ecdab8', '#f1e5c8', '#dcc49e', '#ead6c0', '#f4ebd8', '#cfb48e', '#c4906c', '#e2cfae', '#d8b896'],             // g'isht / hovli
-  ['#9fbbd0', '#aac3d4', '#8eaac0', '#b4c8d6', '#c6d3dc'],                                                       // shisha
-  ['#cfccc5', '#c3c0b9', '#d8d4ca', '#bfbcb2'],                                                                  // ombor
-  ['#ece7dd', '#e3ddd2', '#f2eee6'],                                                                             // oddiy
+  // 0 — panel / ko'p qavatli turar-joy: oq, krem, sariq, shaftoli, pushti, och ko'k va yashil (Toshkent panel uylari)
+  ['#f2efe8', '#efe3c6', '#f1d9a8', '#f3cfae', '#eebfa6', '#e8c7c0', '#cfdde6', '#c9dcc8', '#e9e2cf', '#f5ead0', '#ddd6c8', '#e7d2b4', '#d7c3a3', '#f0e6dc'],
+  // 1 — hovli uylari: qizil/sariq g'isht, oq va sariq suvoq, loy rang
+  ['#b5563f', '#c46a48', '#a84b35', '#d9b27a', '#e6c88f', '#f2ede2', '#efe0bd', '#d8b896', '#c98f62', '#e9d6b4', '#bf7b52', '#f0e3c8'],
+  // 2 — shisha ofis va minoralar
+  ['#86a9c4', '#9cbad2', '#6f93b1', '#a9c4d6', '#7fa3a8', '#5f7f9e', '#b7c9d6'],
+  // 3 — ombor / zavod
+  ['#cfccc5', '#c3c0b9', '#b8c2c8', '#d6cdb8', '#a9b3a0'],
+  // 4 — jamoat binolari, masjid, sport
+  ['#f2ede2', '#e9dcc0', '#efe6d2', '#e3d3b2'],
 ].map((a) => a.map(hx));
-const TIN = ['#8e9aa2', '#7e9c7a', '#a4645a', '#6c8aa6', '#9aa3a8', '#b07a52'].map(hx);
-const FLAT_ROOF = ['#a8a49d', '#9e9a93', '#b2aea6', '#97938c'].map(hx);
+const TIN = ['#3d7a55', '#3a6f9e', '#9a4a3e', '#7a5440', '#4f8a6e', '#8f9ca4', '#a65a45', '#466a8f', '#77904a', '#8a3d3a', '#9aa3a8', '#5d7f96'].map(hx); // rangli tunuka tomlar
+const FLAT_ROOF = ['#8f8b84', '#7d7a74', '#a19c94', '#6e6b66', '#b3aea5', '#8a8f93', '#9a8f80'].map(hx);
+const ACCENT = ['#7a3b2e', '#2f4f5f', '#8a6a3a', '#3f5f4a', '#5b4a7a', '#a8432f', '#2f2f35', '#c9a35a'].map(hx); // do'kon qavati
 // Mashhur binolar: rang va uslub qo'lda (nom bo'yicha)
 const LANDMARKS = [
   [/chorsu|чорсу/i, { wall: '#dcc8a2', roof: '#2f7bbf', style: 4 }],
@@ -158,13 +174,13 @@ const O_LAT = 41.3111, O_LON = 69.2797, MXc = 111320 * Math.cos(O_LAT * Math.PI 
 const geoXZ = (lat, lon) => ({ x: (lon - O_LON) * MXc, z: -(lat - O_LAT) * MZc });
 const ZONES = [
   { ...geoXZ(41.3265, 69.2349), r: 2300, name: 'Eski shahar',   // pastak hovlilar: g'isht, loy suvoq, yashil/ko'k tunuka tom
-    pal: { 1: ['#d9c19a', '#cfb089', '#e3cfae', '#c49a72', '#b98d68', '#e8dcc4', '#d6b48c'], 4: ['#e4d6bd', '#d9c7a6'] }, tin: ['#5f8f6a', '#5d86ad', '#a5574b', '#8e979d', '#6f9a7d', '#4f78a0'] },
+    pal: { 1: ['#d9b27a', '#c98f62', '#e6c88f', '#b5563f', '#efe0bd', '#c46a48', '#f2ede2', '#d6a670', '#e9d6b4'], 4: ['#e4d6bd', '#d9c7a6'] }, tin: ['#3d7a55', '#3a6f9e', '#9a4a3e', '#4f8a6e', '#466a8f', '#8f9ca4', '#77904a', '#5d7f96'] },
   { ...geoXZ(41.2835, 69.2045), r: 3600, name: 'Chilonzor',     // sovet panel uylari: oq-kulrang, bej
-    pal: { 0: ['#e7e1d3', '#d9d6cf', '#efe9dc', '#d3cbb9', '#e5d7bd', '#dedbd3', '#cfc8b8'] } },
+    pal: { 0: ['#f2efe8', '#efe3c6', '#f1d9a8', '#e8c7c0', '#cfdde6', '#c9dcc8', '#f3cfae', '#e9e2cf', '#dcd6c8', '#eebfa6'] } },
   { ...geoXZ(41.3655, 69.2885), r: 3200, name: 'Yunusobod',     // panel + yangi turar-joylar
-    pal: { 0: ['#ece6da', '#e0d2bb', '#f0e6d2', '#d8c5a5', '#e9e1d0', '#d2c3a8'] } },
+    pal: { 0: ['#f2efe8', '#e7d2b4', '#f1d9a8', '#d7c3a3', '#cfdde6', '#eebfa6', '#efe3c6', '#c4a07a', '#e9e2cf'] } },
   { ...geoXZ(41.3445, 69.3355), r: 3000, name: 'Mirzo Ulug\'bek',
-    pal: { 0: ['#e9e3d5', '#ddd3c0', '#efe8d8', '#d5cab4'], 1: ['#e6d3b4', '#d8c09c', '#ecdfc6'] } },
+    pal: { 0: ['#f2efe8', '#efe3c6', '#cfdde6', '#f3cfae', '#c9dcc8', '#e9e2cf'], 1: ['#b5563f', '#e6c88f', '#f2ede2', '#c98f62', '#efe0bd'] } },
   { ...geoXZ(41.3164, 69.2489), r: 750, name: 'Toshkent City', glass: true },
 ].map((z) => ({ ...z, pal: z.pal && Object.fromEntries(Object.entries(z.pal).map(([k, a]) => [k, a.map(hx)])), tin: z.tin && z.tin.map(hx) }));
 function zoneAt(x, z) {
@@ -369,7 +385,7 @@ function shelter(geo, x, z, ang) {
 function buildTile(t, names) {
   const group = new THREE.Group();
   group.position.set(t.cx, 0, t.cz);
-  const flat = new Geo(), roads = new Geo(), marks = new Geo(), bld = new Geo(), lights = new Geo(), roofs = new Geo(), walls = [0, 1, 2, 3, 4].map(() => new Geo(true));
+  const flat = new Geo(), roads = new Geo(), marks = new Geo(), bld = new Geo(), lights = new Geo(), roofs = new Geo(), walls = [0, 1, 2, 3, 4, 5, 6].map(() => new Geo(true));
   // hududlar
   for (const a of t.areas) { const col = ACOL[a.kind]; if (col) addPolygon(flat, orient(a.ring, false), a.holes, a.kind === 3 ? 0.03 : 0.02, col); }
   // ariq va temir yo'l
@@ -411,12 +427,18 @@ function buildTile(t, names) {
     let st = lm && lm.style !== undefined ? lm.style : styleOf(b);
     if (zn && zn.glass && !lm && b.h > 20 && st !== 3) st = 2;
     const pal = (zn && zn.pal && zn.pal[st]) || PAL[st];
+    if (st === 0 && !lm) st = [0, 0, 5, 6][(hsh >>> 3) % 4]; // panel uylari har xil fasadda
     const col = b.wall >= 0 ? hx(b.wall) : lm && lm.wall ? hx(lm.wall) : pal[hsh % pal.length];
     if (lm && lm.roof && b.roof < 0) b.roof = new THREE.Color(lm.roof).getHex(THREE.SRGBColorSpace);
     const y0 = b.minh || 0, y1 = Math.max(y0 + 0.5, b.h);
     const floorH = b.levels ? Math.max(2.6, Math.min(5, (y1 - y0) / b.levels)) : (st === 3 ? 6 : st === 2 ? 3.8 : 3.0);
     const bay = st === 2 ? 2.4 : st === 3 ? 6 : st === 1 ? 3.6 : 3.2;
-    if (b.kind !== 10) {
+    const shop = (b.kind === 3 || (y1 >= 12 && st !== 2 && (hsh >>> 9) % 3 === 0)) && y0 < 1 && y1 > 7;
+    if (b.kind !== 10 && shop) {
+      const ac = ACCENT[(hsh >>> 12) % ACCENT.length], sy = Math.min(4.2, floorH * 1.2);
+      addWalls(walls[4], ring, y0, sy, ac, sy, bay * 1.6); addWalls(walls[st], ring, sy, y1, col, floorH, bay);
+      for (const h of b.holes) addWalls(walls[st], orient(h, true), y0, y1, col, floorH, bay);
+    } else if (b.kind !== 10) {
       addWalls(walls[st], ring, y0, y1, col, floorH, bay);
       for (const h of b.holes) addWalls(walls[st], orient(h, true), y0, y1, col, floorH, bay);
     }
@@ -430,12 +452,66 @@ function buildTile(t, names) {
       const sh = Math.min(Math.hypot(ring[2] - ring[0], ring[3] - ring[1]), Math.hypot(ring[4] - ring[2], ring[5] - ring[3]));
       hipRoof(roofs, ring, y1, Math.min(2.2, Math.max(0.8, sh * 0.28)), rc);
     } else {
-      const rc = b.roof >= 0 ? hx(b.roof) : FLAT_ROOF[(hsh >>> 4) % FLAT_ROOF.length];
+      // pastak hovli uylari ko'pincha rangli tunuka bilan yopilgan
+      const area = Math.abs(signedArea(ring));
+      let ext = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; ext = Math.max(ext, Math.hypot(ring[j * 2] - ring[i * 2], ring[j * 2 + 1] - ring[i * 2 + 1])); }
+      const lowHouse = y1 <= 9 && (b.kind === 0 || b.kind === 1) && area > 40 && area < 450 && ext < 32 && (hsh >>> 6) % 10 < 7; // garaj qatorlari — yo'q
+      const rc = b.roof >= 0 ? hx(b.roof) : lowHouse ? ((zn && zn.tin) || TIN)[(hsh >>> 4) % ((zn && zn.tin) || TIN).length] : FLAT_ROOF[(hsh >>> 4) % FLAT_ROOF.length];
       addPolygon(roofs, ring, b.holes, y1, rc);
     }
   }
+  // ---- Toshkent ko'chalari: yo'l bo'yida chinor qatorlari, gazon tasmasi, chiroq ustunlari ----
+  const BC = 24, bgrid = new Map();
+  for (const b of t.buildings) {
+    const r = b.ring; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); z0 = Math.min(z0, r[i + 1]); z1 = Math.max(z1, r[i + 1]); }
+    for (let i = Math.floor(x0 / BC); i <= Math.floor(x1 / BC); i++) for (let k = Math.floor(z0 / BC); k <= Math.floor(z1 / BC); k++) { const key = i * 4099 + k; let a = bgrid.get(key); if (!a) bgrid.set(key, (a = [])); a.push(r); }
+  }
+  const inBuilding = (x, z, pad = 1.5) => {
+    for (const [ox, oz] of [[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]]) {
+      const px = x + ox, pz = z + oz, list = bgrid.get(Math.floor(px / BC) * 4099 + Math.floor(pz / BC)); if (!list) continue;
+      for (const r of list) { let inside = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], zi = r[i + 1], xj = r[j], zj = r[j + 1]; if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi) + xi) inside = !inside; } if (inside) return true; }
+    }
+    return false;
+  };
+  const streetTrees = [], lampPosts = [];
+  const GRASS = C('#8db36a');
+  for (const r of t.roads) {
+    if (r.type < 2 || r.type > 6 || (r.flags & 7)) continue; // bog'lovchi, ko'prik, tunnel — yo'q
+    const w = roadWidth(r), n = r.pts.length / 2, p = r.pts;
+    let total = 0; for (let i = 0; i < n - 1; i++) total += Math.hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]);
+    if (total < 25) continue;
+    if (r.type <= 5) for (const k of [1, -1]) ribbon(flat, offsetLine(p, k * (w / 2 + 2.6)), 3.0, 0.035, GRASS);
+    const step = r.type <= 4 ? 9 : 12, offT = w / 2 + 2.6, offL = w / 2 + 0.6, lampStep = 34;
+    let s0 = (hash2(p[0], p[1]) % 7), sl = 10, run = 0;
+    for (let i = 0; i < n - 1; i++) {
+      const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const dx = (bx - ax) / L, dz = (bz - az) / L, rx = -dz, rz = dx;
+      for (; s0 < L; s0 += step) {
+        const along = run + s0; if (along < 11 || along > total - 11) continue; // chorrahalar yaqinida yo'q
+        const x = ax + dx * s0, z = az + dz * s0;
+        for (const k of [1, -1]) { const tx = x + rx * offT * k, tz = z + rz * offT * k; if (!onRoad(t, tx, tz, 1.2) && !inBuilding(tx, tz)) streetTrees.push({ x: tx, z: tz }); }
+      }
+      s0 -= L;
+      if (r.type <= 4) for (; sl < L; sl += lampStep) {
+        const along = run + sl; if (along < 8 || along > total - 8) continue;
+        const x = ax + dx * sl, z = az + dz * sl;
+        for (const k of [1, -1]) { const lx = x + rx * offL * k, lz = z + rz * offL * k; if (!inBuilding(lx, lz, 0.5)) lampPosts.push([lx, lz, -rx * k, -rz * k]); }
+      }
+      sl -= L; run += L;
+    }
+  }
+  if (lampPosts.length) {
+    const poleM = new THREE.InstancedMesh(unitBox, matPole, lampPosts.length), headM = new THREE.InstancedMesh(unitBox, matLampHead, lampPosts.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
+    lampPosts.forEach(([x, z, nx, nz], i) => {
+      m.compose(ps.set(x, 4.25, z), q, sc.set(0.11, 8.5, 0.11)); poleM.setMatrixAt(i, m);
+      q.setFromAxisAngle(_up, Math.atan2(nx, nz)); m.compose(ps.set(x + nx * 1.1, 8.4, z + nz * 1.1), q, sc.set(0.35, 0.16, 2.2)); headM.setMatrixAt(i, m); q.identity();
+    });
+    group.add(poleM, headM);
+  }
   // nuqtalar: svetofor, daraxt, belgilar
-  const trees = t.points.filter((p) => p.kind === 6 && !onRoad(t, p.x, p.z, 1.2));
+  const trees = t.points.filter((p) => p.kind === 6 && !onRoad(t, p.x, p.z, 1.2)).concat(streetTrees);
   const signals = t.points.filter((p) => p.kind === 1 || p.kind === 2 || p.kind === 3 || p.kind === 9);
   const sigList = [];
   if (trees.length) {
