@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../../vendor/three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../../vendor/three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from '../../vendor/three/addons/environments/RoomEnvironment.js';
 import { TILE, loadTile } from './tiles.js';
+import { Life } from './life.js';
 
 const BASE = new URL('../tiles', import.meta.url).href;
 const isMobile = matchMedia('(pointer:coarse)').matches || innerWidth < 900;
@@ -25,6 +27,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
 const SKY = new THREE.Color('#bcd3e8');
 scene.background = SKY;
 scene.fog = new THREE.Fog(SKY, RADIUS * 0.45, RADIUS * 0.98);
@@ -42,7 +45,8 @@ const matFlat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.
 const matRoad = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const matMark = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const matPole = new THREE.MeshLambertMaterial({ color: '#3a3f47' });
-const matTree = new THREE.MeshLambertMaterial({ color: '#4f7f3a' });
+const matTree = new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+const TREE_COL = ['#4d7a35', '#5b8a3c', '#43702f', '#6a9447', '#557f3a'].map((c) => new THREE.Color(c));
 const matTrunk = new THREE.MeshLambertMaterial({ color: '#6b4f35' });
 const matLight = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 
@@ -147,6 +151,26 @@ function styleOf(b) {
     case 3: return b.h > 20 ? 2 : 0;
     default: return b.h <= 7.5 ? 1 : b.h > 45 ? 2 : 0;
   }
+}
+
+// ---------- mahallalar: har hududga o'ziga xos rang (Esri/Bing sputnik suratlari bo'yicha umumiy ko'rinish) ----------
+const O_LAT = 41.3111, O_LON = 69.2797, MXc = 111320 * Math.cos(O_LAT * Math.PI / 180), MZc = 110574;
+const geoXZ = (lat, lon) => ({ x: (lon - O_LON) * MXc, z: -(lat - O_LAT) * MZc });
+const ZONES = [
+  { ...geoXZ(41.3265, 69.2349), r: 2300, name: 'Eski shahar',   // pastak hovlilar: g'isht, loy suvoq, yashil/ko'k tunuka tom
+    pal: { 1: ['#d9c19a', '#cfb089', '#e3cfae', '#c49a72', '#b98d68', '#e8dcc4', '#d6b48c'], 4: ['#e4d6bd', '#d9c7a6'] }, tin: ['#5f8f6a', '#5d86ad', '#a5574b', '#8e979d', '#6f9a7d', '#4f78a0'] },
+  { ...geoXZ(41.2835, 69.2045), r: 3600, name: 'Chilonzor',     // sovet panel uylari: oq-kulrang, bej
+    pal: { 0: ['#e7e1d3', '#d9d6cf', '#efe9dc', '#d3cbb9', '#e5d7bd', '#dedbd3', '#cfc8b8'] } },
+  { ...geoXZ(41.3655, 69.2885), r: 3200, name: 'Yunusobod',     // panel + yangi turar-joylar
+    pal: { 0: ['#ece6da', '#e0d2bb', '#f0e6d2', '#d8c5a5', '#e9e1d0', '#d2c3a8'] } },
+  { ...geoXZ(41.3445, 69.3355), r: 3000, name: 'Mirzo Ulug\'bek',
+    pal: { 0: ['#e9e3d5', '#ddd3c0', '#efe8d8', '#d5cab4'], 1: ['#e6d3b4', '#d8c09c', '#ecdfc6'] } },
+  { ...geoXZ(41.3164, 69.2489), r: 750, name: 'Toshkent City', glass: true },
+].map((z) => ({ ...z, pal: z.pal && Object.fromEntries(Object.entries(z.pal).map(([k, a]) => [k, a.map(hx)])), tin: z.tin && z.tin.map(hx) }));
+function zoneAt(x, z) {
+  let best = null, bd = 1;
+  for (const zn of ZONES) { const d = Math.hypot(x - zn.x, z - zn.z) / zn.r; if (d < bd) { bd = d; best = zn; } }
+  return best;
 }
 
 function shade(col, k) { return new THREE.Color(col.r * k, col.g * k, col.b * k); }
@@ -258,7 +282,7 @@ function dashed(geo, pts, w, y, col, dash, gap) {
 
 // ---------- bitta taylni qurish ----------
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
-const coneGeo = new THREE.ConeGeometry(1, 1, 7); coneGeo.translate(0, 0.5, 0);
+const coneGeo = new THREE.IcosahedronGeometry(1, 1); coneGeo.scale(1, 0.85, 1); coneGeo.translate(0, 0.85, 0); // keng bargli daraxt toji
 const trunkGeo = new THREE.CylinderGeometry(0.12, 0.16, 1, 5); trunkGeo.translate(0, 0.5, 0);
 
 // ---------- svetofor vaqti ----------
@@ -302,6 +326,46 @@ function buildCollision(t) {
   return { edges: new Float32Array(edges), cells };
 }
 
+function roadWidth(r) {
+  const spec = ROAD[r.type] || ROAD[8];
+  let w = spec[0];
+  if (r.lanes) w = Math.max(r.type >= 10 ? 2 : 3, r.lanes * 3.3 + (r.type <= 3 ? 1.5 : 0.6));
+  if (r.flags & 1) w = Math.min(w, 7);
+  return w;
+}
+// tayl ichidagi eng yaqin haydaladigan yo'l nuqtasi (tayl koordinatasida)
+function nearestRoadPt(t, x, z, maxD) {
+  let best = null, bd = maxD;
+  for (const r of t.roads) {
+    if (r.type > 9 || (r.flags & 4)) continue; const p = r.pts;
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const ax = p[i], az = p[i + 1], vx = p[i + 2] - ax, vz = p[i + 3] - az, L2 = vx * vx + vz * vz; if (L2 < 1e-4) continue;
+      let u = ((x - ax) * vx + (z - az) * vz) / L2; u = Math.max(0, Math.min(1, u));
+      const qx = ax + vx * u, qz = az + vz * u, d = Math.hypot(x - qx, z - qz);
+      if (d < bd) { bd = d; const L = Math.sqrt(L2); best = { x: qx, z: qz, d, dx: vx / L, dz: vz / L, w: roadWidth(r), oneway: r.oneway, max: r.maxspeed, type: r.type }; }
+    }
+  }
+  if (best && best.oneway === -1) { best.dx = -best.dx; best.dz = -best.dz; best.oneway = 1; }
+  return best;
+}
+function onRoad(t, x, z, pad) { const r = nearestRoadPt(t, x, z, 20); return !!r && r.d < r.w / 2 + pad; }
+function offsetLine(pts, off) {
+  const n = pts.length / 2, o = new Float32Array(pts.length);
+  for (let i = 0; i < n; i++) {
+    const px = pts[Math.max(0, i - 1) * 2], pz = pts[Math.max(0, i - 1) * 2 + 1], qx = pts[Math.min(n - 1, i + 1) * 2], qz = pts[Math.min(n - 1, i + 1) * 2 + 1];
+    let dx = qx - px, dz = qz - pz; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    o[i * 2] = pts[i * 2] - dz * off; o[i * 2 + 1] = pts[i * 2 + 1] + dx * off;
+  }
+  return o;
+}
+function shelter(geo, x, z, ang) {
+  const c = Math.cos(ang), s = Math.sin(ang);
+  const at = (u, v) => [x + c * u + s * v, z - s * u + c * v];
+  for (const u of [-1.6, 1.6]) { const [px, pz] = at(u, 0.6); box(geo, px, 1.25, pz, 0.1, 2.5, 0.1, C('#5b6470')); }
+  const [rx2, rz2] = at(0, 0.2); box(geo, rx2, 2.55, rz2, Math.abs(c) * 3.6 + Math.abs(s) * 1.6, 0.1, Math.abs(s) * 3.6 + Math.abs(c) * 1.6, C('#3e7cb1'));
+  const [bx, bz] = at(0, 0.6); box(geo, bx, 0.45, bz, Math.abs(c) * 2.8 + Math.abs(s) * 0.4, 0.08, Math.abs(s) * 2.8 + Math.abs(c) * 0.4, C('#8a6a4a'));
+}
+
 function buildTile(t, names) {
   const group = new THREE.Group();
   group.position.set(t.cx, 0, t.cz);
@@ -311,13 +375,11 @@ function buildTile(t, names) {
   // ariq va temir yo'l
   for (const l of t.lines) { const col = lineCol[l.kind]; if (!col) continue; const w = l.kind === 11 ? 14 : l.kind === 12 ? 8 : l.kind > 12 ? 3 : 2.6; ribbon(flat, l.pts, w, 0.04, col); }
   // yo'llar
-  const segs = [];
+  const segs = [], walks = [];
   for (const r of t.roads) {
     if (r.flags & 4) continue; // tunnel — yer ostida
     const spec = ROAD[r.type] || ROAD[8];
-    let w = spec[0];
-    if (r.lanes) w = Math.max(r.type >= 10 ? 2 : 3, r.lanes * 3.3 + (r.type <= 3 ? 1.5 : 0.6));
-    if (r.flags & 1) w = Math.min(w, 7);
+    const w = roadWidth(r);
     const y = 0.06 + (r.type >= 10 ? 0 : 0.01) + (r.layer > 0 ? r.layer * 0.02 : 0);
     ribbon(roads, r.pts, w, y, C(spec[1]));
     if (r.type <= 6 || r.type === 8) {
@@ -334,6 +396,9 @@ function buildTile(t, names) {
       }
     }
     if (r.type <= 9) segs.push({ name: r.name !== 0xFFFF ? names[r.name] : '', type: r.type, pts: r.pts, cx: t.cx, cz: t.cz, max: r.maxspeed, lanes: r.lanes, oneway: r.oneway, w });
+    // piyoda yo'laklari: trotuarlar (katta ko'chalar chetida) va piyoda yo'llari
+    if (r.type === 10 || r.type === 11) walks.push({ pts: r.pts, cx: t.cx, cz: t.cz });
+    else if (r.type >= 3 && r.type <= 6 && !(r.flags & 2)) { walks.push({ pts: offsetLine(r.pts, w / 2 + 1.6), cx: t.cx, cz: t.cz }); walks.push({ pts: offsetLine(r.pts, -(w / 2 + 1.6)), cx: t.cx, cz: t.cz }); }
   }
   // binolar
   for (const b of t.buildings) {
@@ -342,8 +407,11 @@ function buildTile(t, names) {
     let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += ring[i * 2]; cz += ring[i * 2 + 1]; } cx = cx / n + t.cx; cz = cz / n + t.cz;
     const hsh = hash2(cx, cz);
     const lm = b.name !== 0xFFFF ? landmark(names[b.name]) : null;
-    const st = lm && lm.style !== undefined ? lm.style : styleOf(b);
-    const col = b.wall >= 0 ? hx(b.wall) : lm && lm.wall ? hx(lm.wall) : PAL[st][hsh % PAL[st].length];
+    const zn = zoneAt(cx, cz);
+    let st = lm && lm.style !== undefined ? lm.style : styleOf(b);
+    if (zn && zn.glass && !lm && b.h > 20 && st !== 3) st = 2;
+    const pal = (zn && zn.pal && zn.pal[st]) || PAL[st];
+    const col = b.wall >= 0 ? hx(b.wall) : lm && lm.wall ? hx(lm.wall) : pal[hsh % pal.length];
     if (lm && lm.roof && b.roof < 0) b.roof = new THREE.Color(lm.roof).getHex(THREE.SRGBColorSpace);
     const y0 = b.minh || 0, y1 = Math.max(y0 + 0.5, b.h);
     const floorH = b.levels ? Math.max(2.6, Math.min(5, (y1 - y0) / b.levels)) : (st === 3 ? 6 : st === 2 ? 3.8 : 3.0);
@@ -357,7 +425,8 @@ function buildTile(t, names) {
       const rc = b.roof >= 0 ? hx(b.roof) : (b.kind === 8 ? hx('#3f8fbf') : FLAT_ROOF[0]);
       addPolygon(roofs, ring, b.holes, y1, rc); dome(roofs, ring, y1, rc, b.roofShape === 5);
     } else if (small && (b.roofShape === 0 || b.roofShape === 2 || b.roofShape === 1)) {
-      const rc = b.roof >= 0 ? hx(b.roof) : TIN[(hsh >>> 4) % TIN.length];
+      const tin = (zn && zn.tin) || TIN;
+      const rc = b.roof >= 0 ? hx(b.roof) : tin[(hsh >>> 4) % tin.length];
       const sh = Math.min(Math.hypot(ring[2] - ring[0], ring[3] - ring[1]), Math.hypot(ring[4] - ring[2], ring[5] - ring[3]));
       hipRoof(roofs, ring, y1, Math.min(2.2, Math.max(0.8, sh * 0.28)), rc);
     } else {
@@ -366,7 +435,7 @@ function buildTile(t, names) {
     }
   }
   // nuqtalar: svetofor, daraxt, belgilar
-  const trees = t.points.filter((p) => p.kind === 6);
+  const trees = t.points.filter((p) => p.kind === 6 && !onRoad(t, p.x, p.z, 1.2));
   const signals = t.points.filter((p) => p.kind === 1 || p.kind === 2 || p.kind === 3 || p.kind === 9);
   const sigList = [];
   if (trees.length) {
@@ -374,24 +443,60 @@ function buildTile(t, names) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     trees.forEach((tr, i) => {
       const h = 6 + ((i * 7919) % 5);
-      m.compose(p.set(tr.x, 1.6, tr.z), q, s.set(2.2, h - 1.6, 2.2)); crown.setMatrixAt(i, m);
-      m.compose(p.set(tr.x, 0, tr.z), q, s.set(1, 2, 1)); trunk.setMatrixAt(i, m);
+      const rr = 2.2 + ((i * 131) % 7) * 0.25;
+      m.compose(p.set(tr.x, 2.2, tr.z), q, s.set(rr, (h - 2.2) / 1.7, rr)); crown.setMatrixAt(i, m); crown.setColorAt(i, TREE_COL[(i * 37) % TREE_COL.length]);
+      m.compose(p.set(tr.x, 0, tr.z), q, s.set(1.3, 2.6, 1.3)); trunk.setMatrixAt(i, m);
     });
+    crown.instanceColor.needsUpdate = true;
     group.add(crown, trunk);
   }
-  if (signals.length) {
-    const poles = new THREE.InstancedMesh(unitBox, matPole, signals.length);
+  // svetofor, belgi, radar, bekat: OSM nuqtasi ko'pincha yo'l o'rtasida turadi — ustunni yo'l chetiga chiqaramiz
+  const poleList = [], cams = [];
+  for (const sg of signals.concat(t.points.filter((p) => p.kind === 5))) {
+    const rd = nearestRoadPt(t, sg.x, sg.z, 16);
+    const onIt = rd && rd.d < rd.w / 2 + 1.2;
+    const fx = rd ? rd.dx : 0, fz = rd ? rd.dz : 1, rx = -fz, rz = fx; // +yo'nalish va uning o'ng tomoni
+    const edge = rd ? rd.w / 2 + 0.9 : 0;
+    const side = (k) => onIt ? { x: rd.x + rx * edge * k, z: rd.z + rz * edge * k } : { x: sg.x, z: sg.z };
+    if (sg.kind === 1) {
+      // ikki tomonlama yo'lda ikkala tomonda, bir tomonlamada harakat yo'nalishining o'ng tomonida
+      const ks = !onIt ? [0] : rd.oneway === 1 ? [1] : rd.oneway === -1 ? [-1] : [1, -1];
+      for (const k of ks) {
+        const ps = k ? side(k) : { x: sg.x, z: sg.z };
+        poleList.push([ps.x, ps.z, 4.4]);
+        box(bld, ps.x, 4.6, ps.z, 0.5, 1.2, 0.5, C('#23272e'));
+        sigList.push({ x: sg.x + t.cx, z: sg.z + t.cz, lx: ps.x, lz: ps.z, axis: rd ? axisOfDir(rd.dx, rd.dz) : roadAxisNear(t, sg.x, sg.z), off: sigOffset(sg.x + t.cx, sg.z + t.cz) });
+      }
+    } else if (sg.kind === 2 || sg.kind === 3) {
+      const ps = side(1); poleList.push([ps.x, ps.z, 2.6]);
+      if (sg.kind === 2) box(lights, ps.x, 2.7, ps.z, 0.8, 0.8, 0.06, C('#d62f2f')); else box(lights, ps.x, 2.7, ps.z, 0.85, 0.75, 0.06, C('#f4f4f2'));
+    } else if (sg.kind === 9) {
+      const k = (hash2(sg.x, sg.z) & 1) && rd && !rd.oneway ? -1 : 1;
+      const ps = side(k); poleList.push([ps.x, ps.z, 5.2]);
+      box(bld, ps.x, 5.4, ps.z, 0.45, 0.32, 0.7, C('#20242a')); box(lights, ps.x, 5.4, ps.z, 0.12, 0.12, 0.74, C('#ff4d4d'));
+      const lim = sg.extra || (rd && rd.max) || (rd && rd.type <= 2 ? 80 : 60);
+      cams.push({ x: sg.x + t.cx, z: sg.z + t.cz, lim, dx: rd ? rd.dx * k : 0, dz: rd ? rd.dz * k : 0 });
+    } else if (sg.kind === 5 && onIt) { // avtobus bekati: soyabon + o'rindiq
+      const e2 = rd.w / 2 + 2.4, bx = rd.x + rx * e2, bz = rd.z + rz * e2;
+      const ang = Math.atan2(fx, fz);
+      shelter(bld, bx, bz, ang);
+    }
+  }
+  if (poleList.length) {
+    const poles = new THREE.InstancedMesh(unitBox, matPole, poleList.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    signals.forEach((sg, i) => {
-      m.compose(p.set(sg.x, 2.2, sg.z), q, s.set(0.18, 4.4, 0.18)); poles.setMatrixAt(i, m);
-      if (sg.kind === 1) { // svetofor: qora kallak + rangi o'zgaradigan chiroq (pastda)
-        box(bld, sg.x, 4.6, sg.z, 0.5, 1.2, 0.5, C('#23272e'));
-        sigList.push({ x: sg.x + t.cx, z: sg.z + t.cz, lx: sg.x, lz: sg.z, axis: roadAxisNear(t, sg.x, sg.z), off: sigOffset(sg.x + t.cx, sg.z + t.cz) });
-      } else if (sg.kind === 2) { box(lights, sg.x, 4.5, sg.z, 0.9, 0.9, 0.08, C('#d62f2f')); }
-      else if (sg.kind === 3) { box(lights, sg.x, 4.5, sg.z, 0.9, 0.8, 0.08, C('#f4f4f2')); }
-      else if (sg.kind === 9) { box(lights, sg.x, 4.3, sg.z, 0.5, 0.35, 0.5, C('#20242a')); }
-    });
+    poleList.forEach(([x, z, h], i) => { m.compose(p.set(x, h / 2, z), q, s.set(0.16, h, 0.16)); poles.setMatrixAt(i, m); });
     group.add(poles);
+  }
+  // piyodalar o'tish joyi (zebra)
+  for (const cr of t.points) {
+    if (cr.kind !== 4) continue;
+    const rd = nearestRoadPt(t, cr.x, cr.z, 6); if (!rd || rd.type > 9) continue;
+    const fx = rd.dx, fz = rd.dz, rx = -fz, rz = fx, y = 0.09;
+    for (let o = -rd.w / 2 + 0.6; o <= rd.w / 2 - 0.5; o += 1.1) {
+      const cx2 = rd.x + rx * o, cz2 = rd.z + rz * o;
+      ribbon(marks, [cx2 - fx * 1.6, cz2 - fz * 1.6, cx2 + fx * 1.6, cz2 + fz * 1.6], 0.55, y, WHITE);
+    }
   }
   for (const [geo, mat] of [[flat, matFlat], [roads, matRoad], [marks, matMark], [bld, matBuild], [lights, matLight], [roofs, matRoof], ...walls.map((w, k) => [w, matWalls[k]])]) {
     const g = geo.build(); if (g) group.add(new THREE.Mesh(g, mat));
@@ -403,6 +508,8 @@ function buildTile(t, names) {
     lamps.instanceColor.needsUpdate = true; group.add(lamps); group.userData.lamps = lamps;
   }
   group.userData.sigs = sigList;
+  group.userData.cams = cams;
+  group.userData.walks = walks;
   group.userData.coll = buildCollision(t);
   group.userData.segs = segs;
   group.userData.stats = { b: t.buildings.length, r: t.roads.length, s: signals.length };
@@ -423,6 +530,8 @@ function box(geo, x, y, z, w, h, d, col) {
 
 // ---------- oqim bilan yuklash ----------
 const tiles = new Map(); // key -> {state, group}
+const gltf = new GLTFLoader(); gltf.setMeshoptDecoder(MeshoptDecoder);
+const life = new Life({ scene, loader: gltf, isMobile });
 let index = null, names = [];
 let queue = [];
 const hud = { t: document.getElementById('st'), place: document.getElementById('place'), road: document.getElementById('road') };
@@ -455,6 +564,7 @@ async function pump(cx, cz) {
   for (const [key, rec] of tiles) {
     const [ix, iz] = key.split(',').map(Number);
     if (Math.hypot((ix + 0.5) * TILE - cx, (iz + 0.5) * TILE - cz) > DROP) {
+      life.removeTile(key);
       if (rec.group) { scene.remove(rec.group); rec.group.traverse((o) => { if (o.isMesh && o.geometry !== unitBox && o.geometry !== coneGeo && o.geometry !== trunkGeo) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
       tiles.delete(key); queue = queue.filter((q) => q.key !== key);
     }
@@ -462,10 +572,11 @@ async function pump(cx, cz) {
 }
 function buildReady(budgetMs) {
   const t0 = performance.now();
-  const ready = [...tiles.values()].filter((r) => r.state === 'ready');
-  ready.sort((a, b) => Math.hypot(a.data.cx - cam.target.x, a.data.cz - cam.target.z) - Math.hypot(b.data.cx - cam.target.x, b.data.cz - cam.target.z));
-  for (const rec of ready) {
+  const ready = [...tiles.entries()].filter(([, r]) => r.state === 'ready');
+  ready.sort((a, b) => Math.hypot(a[1].data.cx - cam.target.x, a[1].data.cz - cam.target.z) - Math.hypot(b[1].data.cx - cam.target.x, b[1].data.cz - cam.target.z));
+  for (const [key, rec] of ready) {
     rec.group = buildTile(rec.data, names); rec.data = null; rec.state = 'shown'; scene.add(rec.group);
+    life.addTile(key, rec.group.userData.segs, rec.group.userData.walks);
     if (performance.now() - t0 > budgetMs) break;
   }
 }
@@ -545,6 +656,8 @@ function frame(now) {
   if (acc > 0.25) { acc = 0; pump(cam.target.x, cam.target.z); }
   buildReady(isMobile ? 8 : 14);
   lampT += dt; if (lampT > 0.25) { lampT = 0; updateLamps(); }
+  const focus = drive.on ? { x: drive.x, z: drive.z } : cam.target;
+  life.update(dt, focus, drive.on || cam.dist < 700, { player: drive.on ? { x: drive.x, z: drive.z } : null, signalAhead, ground: drive.on || cam.dist < 280, time: simTime });
   roadT += dt;
   if (roadT > 0.5 && index) {
     roadT = 0;
@@ -575,42 +688,58 @@ const drive = {
 const dhud = {
   box: document.getElementById('drive'), spd: document.getElementById('spd'), lim: document.getElementById('lim'),
   street: document.getElementById('street'), sig: document.getElementById('sig'), fines: document.getElementById('fines'),
-  toast: document.getElementById('toast'),
+  toast: document.getElementById('toast'), cam: document.getElementById('camAhead'), car: document.getElementById('carPick'), flash: document.getElementById('flash'),
 };
+function flash() { const f = dhud.flash; if (!f) return; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
 const WB = 2.75, MAXV = 150 / 3.6, REV = -18 / 3.6, CAR_R = 1.05;
 const fwd = (h) => [Math.sin(h), -Math.cos(h)]; // h=0 — shimolga (-z)
 
-// mashina modeli (Malibu, CC BY 4.0 — twr422)
+// o'yinchi mashinasi — O'zbekistonda ko'p uchraydigan modellar (Sketchfab, CC BY 4.0; CREDITS.txt)
+const CARS = [
+  { id: 'cobalt', name: 'Cobalt', url: 'cobalt/cobalt.glb' }, { id: 'gentra', name: 'Gentra', url: 'gentra/gentra.glb' },
+  { id: 'nexia', name: 'Nexia 3', url: 'nexia/nexia.glb' }, { id: 'spark', name: 'Spark', url: 'spark/spark.glb' },
+  { id: 'matiz', name: 'Matiz', url: 'matiz/matiz.glb' }, { id: 'onix', name: 'Onix', url: 'onix/onix.glb' },
+  { id: 'malibu', name: 'Malibu', url: 'malibu/malibu.glb' },
+];
+let carIdx = 0; try { const v = +localStorage.getItem('chq_city_car'); if (v >= 0 && v < CARS.length) carIdx = v; } catch {}
 const carHolder = new THREE.Group(); scene.add(carHolder); carHolder.visible = false;
-const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.4, 4.7), new THREE.MeshLambertMaterial({ color: '#f2f4f7' }));
+const placeholder = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.4, 4.5), new THREE.MeshLambertMaterial({ color: '#f2f4f7' }));
 placeholder.position.y = 0.75; carHolder.add(placeholder);
-const wheels = [];
+let wheels = [];
+const carCache = new Map();
 function loadCarModel() {
-  const l = new GLTFLoader(); l.setMeshoptDecoder(MeshoptDecoder);
-  l.load(new URL('../../sim/models/vehicles/malibu/malibu.glb', import.meta.url).href, (g) => {
+  const spec = CARS[carIdx]; if (dhud.car) dhud.car.textContent = '🚘 ' + spec.name;
+  const show = (wrap) => { carHolder.clear(); carHolder.add(wrap); drive.model = wrap; wheels = wrap.userData.wheels || []; };
+  if (carCache.has(spec.id)) { show(carCache.get(spec.id)); return; }
+  carHolder.clear(); carHolder.add(placeholder);
+  gltf.load(new URL('../../sim/models/vehicles/' + spec.url, import.meta.url).href, (g) => {
     const car = g.scene, box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
-    const wrap = new THREE.Group(); car.position.sub(c); car.position.y += size.y / 2; wrap.add(car);
-    const long = Math.max(size.x, size.z); wrap.scale.setScalar(4.85 / long);
+    const wrap = new THREE.Group(); car.position.set(-c.x, -box.min.y, -c.z); wrap.add(car);
     if (size.x > size.z) wrap.rotation.y = Math.PI / 2; // uzun tomoni z bo'ylab
+    const ws = [];
     car.traverse((o) => {
+      if (/^wheel[_ ]?(fl|fr|rl|rr|lf|rf|lb|rb)\b/i.test(o.name)) ws.push(o);
       if (!o.isMesh || !o.material) return;
       const m = o.material.clone(); o.material = m;
-      if (m.name === 'primary' || /realistic_car_paint/i.test(m.name)) { m.color = new THREE.Color('#f4f5f7'); m.metalness = 0.4; m.roughness = 0.3; }
-      if (/rear_light|lightred/i.test(m.name)) { m.emissive = new THREE.Color('#ff2a1a'); m.emissiveIntensity = 1.5; }
-      if (/front_light|lightwarm|lightcold/i.test(m.name)) { m.emissive = new THREE.Color('#fff1cc'); m.emissiveIntensity = 2; }
+      if (/primary|realistic_car_paint|carpaint|car_paint/i.test(m.name)) { m.color = new THREE.Color('#f4f5f7'); m.metalness = 0.35; m.roughness = 0.3; }
+      if (m.transmission) { m.transmission = 0; m.transparent = true; m.opacity = 0.5; }
+      if (/rear_light|lightred|redglass|rear_lamp/i.test(m.name)) { m.emissive = new THREE.Color('#ff2a1a'); m.emissiveIntensity = 1.2; }
+      if (/front_light|lightwarm|lightcold|clearglass/i.test(m.name)) { m.emissive = new THREE.Color('#fff1cc'); m.emissiveIntensity = 1.2; }
     });
-    car.traverse((o) => { if (/^Wheel_/.test(o.name)) wheels.push(o); });
-    carHolder.remove(placeholder); carHolder.add(wrap); drive.model = wrap;
+    wrap.userData.wheels = ws; carCache.set(spec.id, wrap);
+    if (CARS[carIdx].id === spec.id) show(wrap);
   }, undefined, () => {});
 }
+function nextCar() { carIdx = (carIdx + 1) % CARS.length; try { localStorage.setItem('chq_city_car', carIdx); } catch {} loadCarModel(); }
 
 function toast(text, bad = true) {
   dhud.toast.textContent = text; dhud.toast.className = 'toast show' + (bad ? ' bad' : '');
   clearTimeout(toast._t); toast._t = setTimeout(() => (dhud.toast.className = 'toast'), 3200);
 }
 function fine(rule, pts, text) {
-  if (simTime - drive.lastFine < 2) return;
-  drive.lastFine = simTime; drive.points += pts; drive.fines.push({ rule, pts, text, t: simTime });
+  drive.lastBy = drive.lastBy || {};
+  if (simTime - (drive.lastBy[rule] ?? -99) < 2) return;
+  drive.lastBy[rule] = simTime; drive.lastFine = simTime; drive.points += pts; drive.fines.push({ rule, pts, text, t: simTime });
   dhud.fines.textContent = `${drive.fines.length} · ${drive.points} ball`;
   dhud.fines.parentElement.classList.add('pulse'); setTimeout(() => dhud.fines.parentElement.classList.remove('pulse'), 600);
   toast(`⚠ ${text}  +${pts} ball`);
@@ -628,7 +757,7 @@ function startDrive() {
   drive.x = p.x + rx * off; drive.z = p.z + rz * off;
   drive.v = 0; drive.steer = 0; drive.passed.clear(); drive.on = true; drive.overT = 0;
   carHolder.visible = true; dhud.box.hidden = false; document.body.classList.add('driving');
-  if (!drive.model) loadCarModel();
+  loadCarModel();
   chase.init = false;
   toast('Haydash boshlandi: tezlik chegarasi va svetoforlarga rioya qiling', false);
 }
@@ -686,6 +815,10 @@ function driveStep(dt) {
     const o = collide(nx + fx * s, nz + fz * s);
     if (o) { nx += o[0]; nz += o[1]; bump = true; }
   }
+  for (const s of [1.3, -1.3]) {
+    const o = life.collide(nx + fx * s, nz + fz * s, 0.95);
+    if (o) { nx += o[0]; nz += o[1]; bump = true; }
+  }
   if (bump) { if (Math.abs(v) > 5 && simTime - drive.hitT > 1.5) { drive.hitT = simTime; toast('💥 To\'qnashuv!', true); if (navigator.vibrate) try { navigator.vibrate(200); } catch {} } v *= 0.35; }
   drive.x = nx; drive.z = nz; drive.v = v;
   carHolder.position.set(drive.x, 0, drive.z); carHolder.rotation.y = -drive.h + Math.PI;
@@ -736,7 +869,40 @@ function rules(dt, fx, fz) {
       }
     }
   }
+  // radar (tezlik kamerasi): yonidan o'tganda tezlik chegarasidan +10 km/soat ortiq bo'lsa — jarima
+  let camAhead = null;
+  for (const rec of tiles.values()) {
+    const cams = rec.group && rec.group.userData.cams; if (!cams || !cams.length) continue;
+    for (const c of cams) {
+      const dx = c.x - drive.x, dz = c.z - drive.z; if (dx * dx + dz * dz > 250 * 250) continue;
+      const along = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
+      if (side > 16) continue;
+      if (c.dx || c.dz) { if (c.dx * fx + c.dz * fz < 0.3) continue; } // kamera boshqa yo'nalishga qaragan
+      if (along > 0 && (!camAhead || along < camAhead.d)) camAhead = { d: along, c };
+      const prev = drive.passed.get(c); drive.passed.set(c, along);
+      if (prev !== undefined && prev > 0 && along <= 0 && drive.v > 0) {
+        if (kmh > c.lim + 10) { flash(); fine('radar', 5, `📷 Radar: ${Math.round(kmh)} km/soat (chegara ${c.lim})`); }
+        else toast(`📷 Radar: ${Math.round(kmh)} km/soat — qoidaga muvofiq`, false);
+      }
+    }
+  }
+  if (dhud.cam) { if (camAhead && camAhead.d < 220) { dhud.cam.hidden = false; dhud.cam.querySelector('b').textContent = Math.round(camAhead.d) + ' m · ' + camAhead.c.lim; } else dhud.cam.hidden = true; }
   if (drive.passed.size > 400) drive.passed.clear();
+}
+function signalAhead(x, z, fx, fz, maxD) {
+  let best = null; const axis = axisOfDir(fx, fz);
+  const ti = Math.floor(x / TILE), tk = Math.floor(z / TILE);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const rec = tiles.get((ti + a) + ',' + (tk + b)); const sigs = rec && rec.group && rec.group.userData.sigs; if (!sigs) continue;
+    for (const sg of sigs) {
+      if (sg.axis !== axis) continue;
+      const dx = sg.x - x, dz = sg.z - z, along = dx * fx + dz * fz; if (along < 1 || along > maxD) continue;
+      const side = Math.abs(dx * -fz + dz * fx); if (side > 9) continue;
+      if (!best || along < best.d) best = { d: along, sg };
+    }
+  }
+  if (best) best.state = sigState(best.sg, simTime);
+  return best;
 }
 function nextSignal(fx, fz, maxD) {
   let best = null; const carAxis = axisOfDir(fx, fz);
@@ -761,6 +927,7 @@ function holdBtn(id, prop) {
 holdBtn('bGas', 'gas'); holdBtn('bBrake', 'brake'); holdBtn('bLeft', 'left'); holdBtn('bRight', 'right');
 document.getElementById('goDrive').onclick = startDrive;
 document.getElementById('exitDrive').onclick = stopDrive;
+if (dhud.car) dhud.car.onclick = nextCar;
 addEventListener('keydown', (e) => { if (e.code === 'KeyH' && !drive.on && index) startDrive(); else if (e.code === 'Escape' && drive.on) stopDrive(); });
 
 async function init() {
@@ -778,3 +945,4 @@ async function init() {
   requestAnimationFrame(frame);
 }
 init();
+window.__city = { life, drive, cam, tiles }; // tekshiruv uchun
