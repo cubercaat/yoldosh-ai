@@ -13,7 +13,9 @@
     const h = location.hash || '#/';
     const p = h.replace(/^#\/?/, '').split('/').filter(Boolean), role = Store.s.role;
     const [a, b, c] = p;
-    if (!a) return V.landing();
+    // bosh sahifa: kirgan o'quvchi — ilovaga, mehmon — darhol test yechishga (landing #/about da qoladi)
+    if (!a) return role === 'student' ? { redirect: '#/app' } : role ? V.landing() : { redirect: '#/guest' };
+    if (a === 'about') return V.landing();
     if (a === 'privacy') return V.privacy();
     if (a === 'terms') return V.terms();
     if (a === 'login') return V.login();

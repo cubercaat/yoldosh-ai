@@ -1,11 +1,14 @@
 /* Mehmon rejimi: ro'yxatdan o'tmasdan 20 ta rasmiy savol. Keyin ro'yxatdan o'tish taklif qilinadi.
    Holat faqat qurilmada (localStorage: chorraha_guest). Marshrut: #/guest */
 (function () {
-  const V = (window.V = window.V || {}), { esc } = UI, LIM = 20, KEY = 'chorraha_guest', L = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'];
+  const V = (window.V = window.V || {}), { esc } = UI, LIM = 20, KEY = 'chorraha_guest', NKEY = 'chorraha_guest_n', FREE = 3, L = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6'];
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
   const save = (g) => { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch (e) { } };
   const track = (n) => { try { if (V.track) V.track(n); } catch (e) { } };
   let g = null, shown = false;
+  // ro'yxatdan o'tmasdan nechta test yechilgan (3 tagacha bepul, keyin ro'yxatdan o'tish majburiy)
+  const doneN = () => { try { return +localStorage.getItem(NKEY) || 0; } catch (e) { return 0; } };
+  const addDone = () => { try { localStorage.setItem(NKEY, String(doneN() + 1)); } catch (e) { } };
 
   function build() {
     const pool = BANK.Q.filter(q => q.official && q.options.length >= 2), by = {};
@@ -19,7 +22,9 @@
 
   function topbar() {
     const n = answered();
-    return `<header class="gst-top"><a class="gst-logo" href="#/">Chorraha</a><div class="gst-prog"><i style="width:${Math.round(n / LIM * 100)}%"></i></div><b class="gst-n">${Math.min(n + (n < LIM ? 1 : 0), LIM)}/${LIM}</b><a class="lb gls sm" href="#/login">Kirish</a></header>`;
+    const tn = Math.min(doneN() + 1, FREE);
+    return `<header class="gst-top"><a class="gst-logo" href="#/about">Chorraha</a><div class="gst-prog"><i style="width:${Math.round(n / LIM * 100)}%"></i></div><b class="gst-n">${Math.min(n + (n < LIM ? 1 : 0), LIM)}/${LIM}</b><a class="lb gls sm" href="#/login">Kirish</a></header>
+      <div class="gst-free">Ro'yxatdan o'tmasdan: <b>test ${tn}/${FREE}</b> · <a href="#/register" data-g="reg">Ro'yxatdan o'tish</a></div>`;
   }
   function qView() {
     const n = answered();
@@ -45,13 +50,20 @@
     return `<div class="card gst-res"><span class="chip ${pct >= 70 ? 'ok' : 'bad'}">Mehmon sinovi tugadi</span><div class="big">${ok}/${total}</div><h2>${pass}</h2>
       <p class="mute">Qolgan 1250+ savol, ovozli tushuntirish, xatolar ustida ishlash, AI yordamchi va 3D simulyator ro'yxatdan o'tgach ochiladi. Bu bepul va 1 daqiqa vaqt oladi.</p>
       <div class="gst-cta"><a class="btn primary lg" href="#/register" data-g="reg">Ro'yxatdan o'tish — bepul</a><a class="btn soft lg" href="#/login">Hisobim bor</a></div>
-      <button class="btn ghost sm" data-act="g-again">Yangi 20 ta savol bilan qayta sinash</button></div>`;
+      ${doneN() < FREE ? `<button class="btn ghost sm" data-act="g-again">Keyingi test (${doneN() + 1}/${FREE}) — ro'yxatdan o'tmasdan</button><p class="mute sm">Ro'yxatdan o'tmasdan yana ${FREE - doneN()} ta test yechishingiz mumkin.</p>` : `<p class="mute sm">Bepul ${FREE} ta test tugadi. Davom etish uchun ro'yxatdan o'ting — bu bepul.</p>`}</div>`;
   }
-  const draw = () => { const r = document.getElementById('gst'); if (!r) return; r.innerHTML = topbar() + `<main class="gst-main">${answered() >= LIM && !g.revealed ? resView() : qView()}</main>`; window.scrollTo(0, 0); };
+  function gateView() {
+    return `<div class="card gst-res"><span class="chip">${FREE} ta bepul test yechildi</span><h2>Davom etish uchun ro'yxatdan o'ting</h2>
+      <p class="mute">Ro'yxatdan o'tish bepul va Telegram orqali 1 daqiqa oladi. Natijalaringiz saqlanadi, barcha 1276 savol, xatolar ustida ishlash, ovozli tushuntirish va 3D simulyator ochiladi.</p>
+      <div class="gst-cta"><a class="btn primary lg" href="#/register" data-g="reg">Ro'yxatdan o'tish — bepul</a><a class="btn soft lg" href="#/login">Hisobim bor</a></div></div>`;
+  }
+  const draw = () => { const r = document.getElementById('gst'); if (!r) return; r.innerHTML = topbar() + `<main class="gst-main">${g.locked ? gateView() : answered() >= LIM && !g.revealed ? resView() : qView()}</main>`; window.scrollTo(0, 0); };
 
   V.guest = () => {
     if (ST.Store.s.role === 'student') return { redirect: '#/app' };
     g = load(); if (!g || !g.ids || g.ids.length < LIM || g.ids.some(id => !BANK.byId[id])) { g = build(); save(g); }
+    // 3 ta test tugagan va yangisi boshlanmagan bo'lsa — faqat ro'yxatdan o'tish
+    g.locked = doneN() >= FREE && !(answered() >= LIM && !g.revealed);
     if (!shown) { shown = true; track('guest_open'); }
     return { html: `<div class="gst" id="gst"></div>`, mount() { draw(); } };
   };
@@ -62,8 +74,8 @@
       if (window.Voice && Voice.stop) Voice.stop();
       draw();
     },
-    'g-next'() { g.revealed = false; save(g); if (answered() >= LIM) track('guest_done'); draw(); },
-    'g-again'() { g = build(); save(g); draw(); },
+    'g-next'() { g.revealed = false; if (answered() >= LIM && !g.counted) { g.counted = true; addDone(); track('guest_done'); } save(g); draw(); },
+    'g-again'() { if (doneN() >= FREE) { g.locked = true; draw(); return; } g = build(); save(g); draw(); },
   });
   document.addEventListener('click', (e) => { const a = e.target.closest('[data-g="reg"]'); if (a) track('guest_register_click'); });
 })();
