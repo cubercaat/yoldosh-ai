@@ -20,12 +20,8 @@
   const imgs = () => [...new Set((window.BANK ? BANK.Q : []).map((q) => q.img).filter(Boolean))];
   let busy = false, N = 0, TOTAL = 0, ST = '';
   const stText = () => ST;
-  function pill(txt) {
-    let b = document.getElementById('off-dl');
-    if (!txt) { if (b) b.remove(); return; }
-    if (!b) { b = document.createElement('div'); b.id = 'off-dl'; document.body.appendChild(b); }
-    b.textContent = txt;
-  }
+  // yuklash orqa fonda jim ishlaydi — ekranda hech narsa chiqmaydi (holat faqat sozlamalardagi #of-st da)
+  function pill() { const b = document.getElementById('off-dl'); if (b) b.remove(); }
   // Trafik tejash rejimi yoki juda sekin (2G) tarmoqda avtomatik yuklamaymiz
   const lowData = () => { try { const n = navigator.connection; return !!(n && (n.saveData || /2g/.test(n.effectiveType || ''))); } catch (e) { return false; } };
   async function download() {
