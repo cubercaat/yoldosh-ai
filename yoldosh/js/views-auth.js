@@ -1,4 +1,4 @@
-﻿/* Kirish va ro'yxatdan o'tish: ism-familya + Telegram + ustoz guruhi havolasi.
+/* Kirish va ro'yxatdan o'tish: ism-familya + Telegram + ustoz guruhi havolasi.
    Demo rejim (config.js da telegramBot/apiBase yo'q): Telegram username qo'lda kiritiladi (tasdiqlanmaydi).
    Haqiqiy rejim: Telegram Login Widget -> backend POST /auth/telegram (HMAC bilan tekshiriladi). */
 (function () {
@@ -66,7 +66,7 @@
 
   function regView(code, groupName, ref) {
     if (live()) return stepOne(code, groupName, ref);
-    const g = code ? (Store.groupByCode(code) || (groupName ? { name: groupName } : null)) : null, cur = Store.s.role === 'student' && Store.s.name;
+    const g = code ? (Store.groupByCode(code) || (groupName ? { name: groupName } : null)) : null, cur = Store.s.role === 'student' && Store.s.name && !Store.s.guest;
     return `<div class="login"><div class="card login-card">
       ${brand()}
       ${g ? `<div class="grp-banner">${ico('users')}<div><small>Ustoz sizni guruhga taklif qildi</small><b>${esc(g.name)}</b></div></div>` : ''}
@@ -129,7 +129,7 @@
       } catch (e) { toast("Tasdiqlash eskirgan yoki xato. Qaytadan urinib ko'ring"); location.hash = '#/register'; return; }
       Cloud.setToken(j.session); Cloud.isAdmin = !!(j.user && j.user.admin);
       if (j.existing) { // qayta kirish: serverdagi natijalar tiklanadi
-        Object.assign(Store.s, j.state || {}, { role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region, login: j.user.login || '', hasPass: j.user.has_pass ? 1 : 0 }); Store.save(); closeModal(); toast('Xush kelibsiz, ' + j.user.first + '!'); location.hash = '#/app'; if (V.offerPass) V.offerPass(); return;
+        Object.assign(Store.s, j.state || {}, { guest: false, guestTests: undefined, role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region, login: j.user.login || '', hasPass: j.user.has_pass ? 1 : 0 }); Store.save(); closeModal(); toast('Xush kelibsiz, ' + j.user.first + '!'); location.hash = '#/app'; if (V.offerPass) V.offerPass(); return;
       }
       finish(el.dataset.tg, j); Store.s.hasPass = 0; Store.save(); if (V.offerPass) V.offerPass();
     },

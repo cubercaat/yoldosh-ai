@@ -1,4 +1,4 @@
-﻿/* Talaba ilovasi */
+/* Talaba ilovasi */
 (function () {
   const { ico, esc, brand, gauge, bar, tone, ava, toast, modal, copy } = UI;
   const { Store, TOPICS } = ST;
@@ -198,6 +198,7 @@
     });
     const sec = Math.round((Date.now() - z.start) / 1000), total = z.list.length, pct = Math.round(correct / total * 100);
     if (z.mode === 'exam') Store.addExam(correct, total, sec, byTopic);
+    if (Store.s.guest && total >= 5) { Store.s.guestTests = (Store.s.guestTests || 0) + 1; Store.save(); } // mehmon testlari hisobi
     S.result = { lives: z.lives || 0, key: z.key, title: z.title, mode: z.mode, total, correct, pct, mistakes, byTopic, sec, pass: pct >= CFG.passPercent, timedOut: !!(z.endAt && Date.now() >= z.endAt) };
     if (V.onFinish) V.onFinish(z, S.result);
     location.hash = '#/app/result';

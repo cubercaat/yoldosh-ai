@@ -13,19 +13,20 @@
     const h = location.hash || '#/';
     const p = h.replace(/^#\/?/, '').split('/').filter(Boolean), role = Store.s.role;
     const [a, b, c] = p;
-    // bosh sahifa: kirgan o'quvchi — ilovaga, mehmon — darhol test yechishga (landing #/about da qoladi)
-    if (!a) return role === 'student' ? { redirect: '#/app' } : role ? V.landing() : { redirect: '#/guest' };
+    // bosh sahifa: hech kim kirmagan bo'lsa — "Mehmon" sifatida ilovaning o'ziga (landing #/about da qoladi)
+    if (!a || a === 'guest') { if (!role) { if (Store.s.meId) return { redirect: '#/login' }; startGuest(); } return Store.s.role === 'student' ? { redirect: '#/app' } : V.landing(); }
     if (a === 'about') return V.landing();
     if (a === 'privacy') return V.privacy();
     if (a === 'terms') return V.terms();
     if (a === 'login') return V.login();
-    if (a === 'guest') return V.guest();
     if (a === 'autodrom') return b === 'play' ? V.adPlay(c) : V.autodrom();
     if (a === 'register') return V.register(b || null);
     if (a === 'tg') return V.tgReturn(b);
     if (a === 'join') return V.join(b ? dec(b) : null, p[2] ? dec(p[2]) : null);
     if (a === 'app') {
       if (role !== 'student') return { redirect: '#/login' };
+      // mehmon: 3 ta testdan keyin ro'yxatdan o'tish majburiy (oxirgi test natijasini ko'rib olishi mumkin)
+      if (Store.s.guest && (Store.s.guestTests || 0) >= GUEST_FREE && b !== 'result') return { redirect: '#/register' };
       if (V.blocked && V.blocked()) return { html: '<div class="login"><div class="card login-card"><h2>Hisob bloklangan</h2><p class="mute">Ma\'muriyatga murojaat qiling.</p><button class="btn soft" data-act="logout">Chiqish</button></div></div>' };
       switch (b) {
         case undefined: return V.home();
@@ -55,6 +56,16 @@
     return V.landing();
   }
 
+  const GUEST_FREE = 3;
+  function startGuest() {
+    Object.assign(Store.s, { role: 'student', guest: true, first: 'Mehmon', last: '', name: 'Mehmon', guestTests: Store.s.guestTests || 0 });
+    Store.save();
+  }
+  V.guestBar = () => {
+    if (!Store.s.guest) return '';
+    const n = Store.s.guestTests || 0, left = Math.max(0, GUEST_FREE - n);
+    return `<div class="guest-bar">${left ? `Mehmon rejimi: ro'yxatdan o'tmasdan yana <b>${left} ta</b> test yechishingiz mumkin` : `Bepul ${GUEST_FREE} ta test tugadi — davom etish uchun ro'yxatdan o'ting`} <a href="#/register" class="btn primary sm">Ro'yxatdan o'tish</a></div>`;
+  };
   function render(keepScroll) {
     if (V.applyPrices) V.applyPrices();
     const h = location.hash;
@@ -68,7 +79,7 @@
     UI.closeModal();
     let v; try { v = norm(pick()); } catch (e) { console.error('route', e); v = norm(V.landing()); }   // sahifa chizishda kutilmagan xato bo'lsa — bo'sh ekran o'rniga bosh sahifa
     if (v.redirect) { location.replace(v.redirect); return; }
-    $app().innerHTML = v.html; unmount = v.unmount || null;
+    $app().innerHTML = (Store.s.guest && location.hash.startsWith('#/app') ? V.guestBar() : '') + v.html; unmount = v.unmount || null;
     document.title = `Chorraha — Prava test 2026: haydovchilik guvohnomasi imtihoni, 1276 savol`;
     if (v.mount) v.mount();
     reveal();
@@ -89,7 +100,7 @@
     'demo-teacher'() { if ((window.Cloud && Cloud.live())) { location.hash = '#/login'; return; } Store.login('teacher'); location.hash = '#/panel'; },
     'login-student'() { const n = (document.getElementById('nm').value || '').trim() || 'Talaba'; Store.login('student', n); location.hash = '#/app'; },
     'login-teacher'() { if ((window.Cloud && Cloud.live())) { location.hash = '#/login'; return; } Store.login('teacher'); location.hash = '#/panel'; },
-    logout() { Store.logout(); if (window.Cloud) Cloud.logout(); location.hash = '#/'; },
+    logout() { const g = Store.s.guest; Store.logout(); if (window.Cloud) Cloud.logout(); location.hash = g ? '#/register' : '#/login'; },
     close() { UI.closeModal(); },
   });
 
