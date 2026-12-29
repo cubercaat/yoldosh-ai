@@ -17,7 +17,7 @@
   /* mavjud foydalanuvchi sifatida kirish (server javobi: session, user, state) */
   function enter(j) {
     Cloud.setToken(j.session); Cloud.isAdmin = !!(j.user && j.user.admin);
-    Object.assign(Store.s, j.state || {}, { role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region });
+    Object.assign(Store.s, j.state || {}, { guest: false, guestTests: undefined, role: 'student', name: j.user.first + ' ' + j.user.last, region: j.user.region || Store.s.region });
     Store.s.login = (j.user && j.user.login) || ''; Store.s.hasPass = j.user && j.user.has_pass ? 1 : 0;
     Store.save(); toast('Xush kelibsiz, ' + j.user.first + '!'); location.hash = '#/app';
     offerPass();

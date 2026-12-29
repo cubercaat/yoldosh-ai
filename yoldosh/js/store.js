@@ -1,4 +1,4 @@
-﻿/* Holat, statistika va demo talabalar. Ma'lumotlar brauzerda (localStorage) saqlanadi. */
+/* Holat, statistika va demo talabalar. Ma'lumotlar brauzerda (localStorage) saqlanadi. */
 (function () {
   const LS = 'yoldosh_v1';
   const TOPICS = BANK.TOPICS;
@@ -81,7 +81,7 @@
       if (!g && code && groupName) { g = { id: 'x' + code.replace(/\W/g, ''), name: groupName, code: String(code).toUpperCase(), remote: true }; groups.push(g); }
       s.roster = s.roster || [];
       if (s.meId && s.name && (s.history.length || s.exams.length)) { const old = s.roster.find(r => r.id === s.meId); if (old) old.archived = true; }
-      Object.assign(s, { history: [], exams: [], days: {}, messages: [], sets: {}, lessons: {}, points: undefined, pts: [], notes: [], pro: undefined, honor: undefined, lastDay: null, penDone: null, nb: {}, sp: {}, seasons: {}, plan: undefined, refCode: undefined, refCount: 0, refPaid: 0, refRewarded: undefined, runs: undefined, sub: undefined, uid: undefined, uidBought: undefined, payments: [], marathon: undefined, trialUntil: undefined, usedRef: undefined });
+      Object.assign(s, { guest: false, guestTests: undefined, history: [], exams: [], days: {}, messages: [], sets: {}, lessons: {}, points: undefined, pts: [], notes: [], pro: undefined, honor: undefined, lastDay: null, penDone: null, nb: {}, sp: {}, seasons: {}, plan: undefined, refCode: undefined, refCount: 0, refPaid: 0, refRewarded: undefined, runs: undefined, sub: undefined, uid: undefined, uidBought: undefined, payments: [], marathon: undefined, trialUntil: undefined, usedRef: undefined });
       const id = 'r' + Date.now().toString(36);
       s.first = first; s.last = last; s.name = `${first} ${last}`; s.tg = tg || ''; s.groupId = g ? g.id : null; s.meId = id; s.role = 'student'; s.region = region || ''; this._pts(); this.notify(`Xush kelibsiz! Ro'yxatdan o'tgani uchun +100 ball oldingiz.`, 'bonus');
       if (ref && ref !== s.refCode && /^R-[A-Z0-9]{6}$/.test(ref)) { s.usedRef = ref; this.addPoints(50, `Do'st taklifi bilan keldi`); this.notify(`Do'st taklifi uchun +50 ball.`, 'bonus'); this.creditRef(ref); }
