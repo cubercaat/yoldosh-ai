@@ -36,3 +36,18 @@ jobs:
           path: yoldosh
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Yandex, Bing va boshqalarga yangi sahifalarni xabar qilish (IndexNow)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, re, urllib.request
+          urls = re.findall(r'<loc>([^<]+)</loc>', open('yoldosh/sitemap.xml', encoding='utf-8').read())[:10000]
+          body = json.dumps({"host": "chorrahaa.uz", "key": "7bc91108801f107fc05e5973bcb2281c",
+                             "keyLocation": "https://chorrahaa.uz/7bc91108801f107fc05e5973bcb2281c.txt", "urlList": urls}).encode()
+          for ep in ["https://api.indexnow.org/indexnow", "https://yandex.com/indexnow"]:
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(ep, data=body, headers={"Content-Type": "application/json; charset=utf-8"}), timeout=60)
+                  print(ep, r.status, len(urls), "ta sahifa")
+              except Exception as e:
+                  print(ep, "xato:", e)
+          PY
